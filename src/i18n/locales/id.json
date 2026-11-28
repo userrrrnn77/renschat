@@ -361,6 +361,10 @@
     "tabPreview": "Pratinjau"
   },
   "sidebar": {
+    "selectChats": "Pilih chat",
+    "deleteSelected": "Hapus ({{count}})",
+    "deleteSelectedDesc": "Hapus {{count}} chat yang dipilih?",
+    "deleteFailed": "{{count}} chat gagal dihapus. Coba lagi.",
     "deleteDesc": "Chat, pesan, dan lampiran di dalamnya akan dihapus permanen dan tidak bisa dipulihkan.",
     "deleteTitle": "Hapus chat ini?",
     "last7Days": "7 Hari Terakhir",

@@ -38,6 +38,8 @@ export function usePrefersReducedMotion(): boolean {
 export interface StickToBottomOptions {
   /** Identitas pesan pertama; berubah saat sesi berganti atau prepend. */
   firstId?: string | null;
+  turnRef?: React.RefObject<HTMLElement | null>;
+  lastSendId?: string | undefined;
 }
 
 interface ScrollSnapshot {
@@ -57,6 +59,8 @@ export function useStickToBottom(
   const useNative = prefersReduced || coarse;
 
   const stickyRef = useRef(true);
+  const previousSend = useRef<string | undefined>(undefined);
+  const anchored = useRef(false);
   const lenisRef = useRef<Lenis | null>(null);
   const prevRef = useRef<ScrollSnapshot>({
     firstId: options.firstId ?? null,
@@ -69,7 +73,7 @@ export function useStickToBottom(
     const content = contentRef.current;
     if (!wrapper || !content) return;
 
-    stickyRef.current = true;
+    stickyRef.current = !anchored.current;
     prevRef.current = {
       firstId: options.firstId ?? null,
       scroll: 0,
@@ -80,7 +84,7 @@ export function useStickToBottom(
       const onScroll = () => {
         const dist =
           wrapper.scrollHeight - wrapper.scrollTop - wrapper.clientHeight;
-        stickyRef.current = dist < BOTTOM_THRESHOLD_PX;
+        stickyRef.current = !anchored.current && dist < BOTTOM_THRESHOLD_PX;
       };
       wrapper.addEventListener("scroll", onScroll, { passive: true });
 
@@ -91,7 +95,7 @@ export function useStickToBottom(
       });
       ro.observe(content);
 
-      wrapper.scrollTop = wrapper.scrollHeight;
+      if (!anchored.current) wrapper.scrollTop = wrapper.scrollHeight;
 
       return () => {
         wrapper.removeEventListener("scroll", onScroll);
@@ -116,7 +120,7 @@ export function useStickToBottom(
     rafId = requestAnimationFrame(raf);
 
     const onScroll = ({ scroll, limit }: { scroll: number; limit: number }) => {
-      stickyRef.current = limit - scroll < BOTTOM_THRESHOLD_PX;
+      stickyRef.current = !anchored.current && limit - scroll < BOTTOM_THRESHOLD_PX;
     };
     lenis.on("scroll", onScroll);
 
@@ -129,7 +133,7 @@ export function useStickToBottom(
     ro.observe(content);
 
     lenis.resize();
-    lenis.scrollTo(lenis.limit, { immediate: true, force: true });
+    if (!anchored.current) lenis.scrollTo(lenis.limit, { immediate: true, force: true });
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -144,6 +148,34 @@ export function useStickToBottom(
     const wrapper = wrapperRef.current;
     const content = contentRef.current;
     if (!wrapper || !content) return;
+
+    const turn = options.turnRef?.current;
+    if (turn && options.lastSendId && previousSend.current !== options.lastSendId) {
+      previousSend.current = options.lastSendId;
+      anchored.current = true;
+      stickyRef.current = false;
+      const target = wrapper.scrollTop + turn.getBoundingClientRect().top
+        - wrapper.getBoundingClientRect().top - 12;
+      const lenis = lenisRef.current;
+      if (lenis && !useNative) {
+        lenis.resize();
+        lenis.scrollTo(target, {
+          duration: 0.32,
+          easing: (t: number) => 1 - Math.pow(1 - t, 3),
+          force: true,
+        });
+      } else if (prefersReduced) {
+        wrapper.scrollTop = target;
+      } else {
+        wrapper.scrollTo({ top: target, behavior: "smooth" });
+      }
+      prevRef.current = {
+        firstId: options.firstId ?? null,
+        scroll: wrapper.scrollTop,
+        limit: wrapper.scrollHeight - wrapper.clientHeight,
+      };
+      return;
+    }
 
     const newFirstId = options.firstId ?? null;
     const prev = prevRef.current;

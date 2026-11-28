@@ -29,6 +29,7 @@ export function errorKind(code: string | undefined): ErrorKind {
     case "ECONNRESET":
       return "network";
     case "RATE_LIMITED":
+    case "TURN_SLOT_REJECTED":
     case "COMMAND_RATE_LIMIT":
     case "HTTP_429":
     case "GENERATION_BUSY":

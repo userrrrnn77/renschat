@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useMatch, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "motion/react";
-import { Plus, Search, PanelLeftClose } from "lucide-react";
+import { Plus, Search, PanelLeftClose, ListChecks } from "lucide-react";
 import {
   useSessionsStore,
   selectGroupedSessions,
 } from "../../store/sessionsStore";
 import { useUIStore } from "../../store/uiStore";
 import { useConfirmStore } from "../../store/confirmStore";
+import { useToastStore } from "../../store/toastStore";
 import { SessionItem } from "./SessionItem";
 import { UserMenu } from "./UserMenu";
 import { SparkleLogo } from "../ui/Icons";
@@ -17,7 +18,7 @@ import { Skeleton } from "../ui/Skeleton";
 export function Sidebar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { id: currentSessionId } = useParams();
+  const currentSessionId = useMatch("/chat/:id")?.params.id;
 
   const {
     items,
@@ -35,6 +36,17 @@ export function Sidebar() {
   const askConfirm = useConfirmStore((s) => s.request);
   const groups = selectGroupedSessions();
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+
+  function toggleSelected(id: string) {
+    setSelected((ids) =>
+      ids.includes(id) ? ids.filter((key) => key !== id) : [...ids, id],
+    );
+  }
 
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== "undefined"
@@ -68,18 +80,41 @@ export function Sidebar() {
     if (window.innerWidth < 768) toggleSidebar();
   };
 
-  const handleDelete = async (id: string): Promise<void> => {
+  const handleDelete = async (ids: string[]): Promise<void> => {
+    if (!ids.length || deleting) return;
     const ok = await askConfirm({
-      title: t("sidebar.deleteTitle"),
-      description: t("sidebar.deleteDesc"),
+      title: selecting
+        ? t("sidebar.deleteSelected", { count: ids.length })
+        : t("sidebar.deleteTitle"),
+      description: selecting
+        ? t("sidebar.deleteSelectedDesc", { count: ids.length })
+        : t("sidebar.deleteDesc"),
       confirmLabel: t("common.delete"),
       cancelLabel: t("common.cancel"),
       variant: "danger",
     });
 
     if (!ok) return;
-    void remove(id);
-    if (id === currentSessionId) navigate("/chat");
+    setDeleting(true);
+    const failed: string[] = [];
+    try {
+      for (const id of ids) {
+        if (await remove(id)) {
+          if (window.location.pathname.replace(/\/$/, "") === `/chat/${id}`)
+            navigate("/chat", { replace: true });
+        } else {
+          failed.push(id);
+        }
+      }
+      setSelected(failed);
+      if (!failed.length) setSelecting(false);
+      else
+        useToastStore
+          .getState()
+          .push("error", t("sidebar.deleteFailed", { count: failed.length }));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -119,10 +154,10 @@ export function Sidebar() {
             "absolute inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col",
             "border-r border-line bg-sidebar",
           ].join(" ")}>
-          <div className="p-4 flex items-center justify-between">
+          <div className="flex items-center gap-1 px-3 py-3">
             <button
               type="button"
-              className="flex items-center gap-2 cursor-pointer"
+              className="mr-auto flex items-center gap-2 cursor-pointer"
               onClick={handleNewChat}>
               <SparkleLogo className="w-5 h-5 text-accent" />
               <span className="font-serif font-semibold text-lg text-ink">
@@ -130,6 +165,22 @@ export function Sidebar() {
               </span>
             </button>
 
+            <button
+              type="button"
+              aria-label={t("sidebar.searchPlaceholder")}
+              title={t("sidebar.searchPlaceholder")}
+              aria-expanded={searchOpen}
+              disabled={deleting}
+              onClick={() => {
+                if (searchOpen && query) {
+                  setQuery("");
+                  setSelected([]);
+                }
+                setSearchOpen(!searchOpen);
+              }}
+              className="rounded-lg p-2 text-muted hover:bg-surface2 hover:text-ink">
+              <Search className="size-4" />
+            </button>
             <button
               type="button"
               onClick={toggleSidebar}
@@ -142,22 +193,51 @@ export function Sidebar() {
           <div className="px-3 mb-2">
             <button
               onClick={handleNewChat}
-              className="w-full flex items-center gap-2 px-3 py-2 text-sm font-medium text-accent hover:bg-accent/10 rounded-lg transition-colors">
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-ink bg-surface2 hover:bg-accent/10 rounded-full transition-colors">
               <Plus className="w-4 h-4" />
               {t("sidebar.newChat")}
             </button>
           </div>
 
-          <div className="px-3 mb-4 relative">
-            <Search className="w-4 h-4 absolute left-5 top-1/2 -translate-y-1/2 text-muted" />
-            <input
-              type="text"
-              placeholder={t("sidebar.searchPlaceholder")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 bg-surface2 border-none rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-accent placeholder:text-muted/70 text-ink"
-            />
-          </div>
+          {(searchOpen || query) && (
+            <div className="px-3 mb-3 relative">
+              <Search className="w-4 h-4 absolute left-5 top-1/2 -translate-y-1/2 text-muted" />
+              <input
+                autoFocus
+                aria-label={t("sidebar.searchPlaceholder")}
+                type="text"
+                placeholder={t("sidebar.searchPlaceholder")}
+                value={query}
+                disabled={deleting}
+                onChange={(e) => {
+                  setSelected([]);
+                  setQuery(e.target.value);
+                }}
+                className="w-full pl-9 pr-3 py-1.5 bg-surface2 border-none rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-accent placeholder:text-muted/70 text-ink"
+              />
+            </div>
+          )}
+
+          {selecting && (
+            <div className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => {
+                  setSelecting(false);
+                  setSelected([]);
+                }}>
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={deleting || !selected.length}
+                className="text-red-600 disabled:opacity-50"
+                onClick={() => void handleDelete(selected)}>
+                {t("sidebar.deleteSelected", { count: selected.length })}
+              </button>
+            </div>
+          )}
 
           <div
             className="flex-1 overflow-y-auto px-2 space-y-6"
@@ -170,29 +250,67 @@ export function Sidebar() {
                 <Skeleton className="h-8 w-full" />
               </div>
             ) : (
-              groups.map((group) => (
-                <div key={group.title}>
-                  <h3 className="px-2 text-[11px] font-semibold text-muted uppercase tracking-wider mb-1">
-                    {group.title}
-                  </h3>
+              groups.map((group, index) => (
+                <div key={group.title} className="group/history">
+                  <div className="mb-1 flex min-h-8 items-center justify-between px-2">
+                    <h3 className="text-xs font-medium text-muted">
+                      {group.title}
+                    </h3>
+                    {index === 0 && !selecting && (
+                      <button
+                        type="button"
+                        aria-label={t("sidebar.selectChats")}
+                        title={t("sidebar.selectChats")}
+                        onClick={() => setSelecting(true)}
+                        className="grid size-8 place-items-center rounded-md text-muted transition-opacity hover:bg-surface2 hover:text-ink [@media(hover:hover)_and_(pointer:fine)]:opacity-0 group-hover/history:opacity-100 group-focus-within/history:opacity-100 focus-visible:opacity-100">
+                        <ListChecks className="size-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
 
                   <div className="space-y-0.5">
-                    {group.items.map((s) => (
-                      <SessionItem
-                        key={s.id}
-                        session={s}
-                        isActive={s.id === currentSessionId}
-                        onClick={() => {
-                          navigate(`/chat/${s.id}`);
-                          if (window.innerWidth < 768) toggleSidebar();
-                        }}
-                        onRename={(title) => patch(s.id, { title })}
-                        onPin={(pinned) => patch(s.id, { pinned })}
-                        onDelete={() => {
-                          void handleDelete(s.id);
-                        }}
-                      />
-                    ))}
+                    {group.items.map((s) =>
+                      selecting ? (
+                        <label
+                          key={s.id}
+                          className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface2">
+                          <input
+                            type="checkbox"
+                            checked={selected.includes(s.id)}
+                            disabled={deleting}
+                            onChange={() => toggleSelected(s.id)}
+                            className="size-4 shrink-0 cursor-pointer appearance-none rounded border border-zinc-400 bg-white
+             checked:border-blue-600 checked:bg-blue-600
+             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50
+             disabled:cursor-not-allowed disabled:opacity-50
+             relative
+             before:content-[''] before:absolute before:inset-0 before:m-auto
+             before:w-[55%] before:h-[30%] before:border-b-2 before:border-l-2 before:border-white
+             before:-rotate-45 before:translate-y-[-10%]
+             before:opacity-0 checked:before:opacity-100
+             transition-colors"
+                          />
+                          <span className="truncate">
+                            {s.title || t("sidebar.newChat")}
+                          </span>
+                        </label>
+                      ) : (
+                        <SessionItem
+                          key={s.id}
+                          session={s}
+                          isActive={s.id === currentSessionId}
+                          onClick={() => {
+                            navigate(`/chat/${s.id}`);
+                            if (window.innerWidth < 768) toggleSidebar();
+                          }}
+                          onRename={(title) => patch(s.id, { title })}
+                          onPin={(pinned) => patch(s.id, { pinned })}
+                          onDelete={() => {
+                            void handleDelete([s.id]);
+                          }}
+                        />
+                      ),
+                    )}
                   </div>
                 </div>
               ))

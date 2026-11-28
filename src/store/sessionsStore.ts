@@ -5,7 +5,6 @@ import type { SessionItem } from "../types";
 import { groupByDate } from "../lib/time";
 import { useChatStore } from "./chatStore";
 import { useComposerStore } from "./composerStore";
-import { useToastStore } from "./toastStore";
 import i18n from "../i18n";
 
 interface SessionsState {
@@ -17,7 +16,7 @@ interface SessionsState {
   loadMore: () => Promise<void>;
   upsert: (item: SessionItem) => void;
   patch: (id: string, partial: Partial<SessionItem>) => Promise<void>;
-  remove: (id: string) => Promise<void>;
+  remove: (id: string) => Promise<boolean>;
   bump: (id: string) => void;
   setTitle: (id: string, title: string) => void;
   setQuery: (q: string) => void;
@@ -101,7 +100,7 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
   remove: async (id) => {
     const prevItems = get().items;
     const item = prevItems.find((x) => x.id === id);
-    if (!item) return;
+    if (!item) return false;
 
     // Abort any active stream untuk sesi ini sebelum eviction.
     const ctrl = useChatStore.getState().controllers[id];
@@ -136,11 +135,10 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
         return { drafts: next };
       });
     } catch {
-      set({ items: prevItems });
-      useToastStore
-        .getState()
-        .push("error", "Gagal menghapus chat. Coba lagi.");
+      set((s) => ({ items: s.items.some((row) => row.id === id) ? s.items : [item, ...s.items] }));
+      return false;
     }
+    return true;
   },
 
   bump: (id) =>

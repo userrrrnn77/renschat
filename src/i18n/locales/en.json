@@ -364,6 +364,10 @@
     "tabPreview": "Preview"
   },
   "sidebar": {
+    "selectChats": "Select chats",
+    "deleteSelected": "Delete ({{count}})",
+    "deleteSelectedDesc": "Delete the selected chats ({{count}})?",
+    "deleteFailed": "Could not delete {{count}} chat(s). Try again.",
     "deleteDesc": "The chat, messages, and attachments inside will be permanently deleted and cannot be recovered.",
     "deleteTitle": "Delete this chat?",
     "last7Days": "Last 7 Days",

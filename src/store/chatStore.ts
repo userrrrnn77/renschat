@@ -60,6 +60,7 @@ interface ChatState {
       loaded: boolean;
       loading: boolean;
       olderRequest?: symbol | null;
+      lastSendId?: string;
       streaming: boolean;
       phase: StreamPhase;
       pendingClarification: PendingClarification | null;
@@ -570,6 +571,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
               loaded: true,
               loading: false,
             }),
+            ...(!editOfMessageId && { lastSendId: tempUserId }),
             streaming: true,
             phase: null,
             pendingClarification: null,

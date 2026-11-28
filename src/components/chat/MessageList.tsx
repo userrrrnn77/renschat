@@ -34,15 +34,36 @@ function MessageListContent({ sessionId }: { sessionId: string }) {
   const messages = session?.messages || [];
   const firstId = messages[0]?.id ?? null;
 
+  const turnRef = useRef<HTMLDivElement>(null);
+  let turnStart = messages.length;
+  if (session?.lastSendId) {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === "user") {
+        turnStart = i;
+        break;
+      }
+    }
+  }
+
   const { useNative } = useStickToBottom(wrapperRef, contentRef, [messages], {
     firstId,
+    turnRef,
+    lastSendId: session?.lastSendId,
   });
+
+  const rows = messages.map((msg, i) =>
+    msg.role === "user" ? (
+      <UserMessage key={msg.id} message={msg} sessionId={sessionId} />
+    ) : (
+      <AssistantMessage key={msg.id} message={msg} sessionId={sessionId} isLast={i === messages.length - 1} />
+    ),
+  );
 
   return (
     <div
       ref={wrapperRef}
       className={cn(
-        "min-h-0 flex-1 overscroll-contain relative",
+        "min-h-0 flex-1 overscroll-contain relative [container-type:size]",
         useNative ? "overflow-y-auto" : "overflow-hidden",
       )}>
       <div ref={contentRef} className="px-4 py-6 sm:px-6 md:py-10">
@@ -64,21 +85,11 @@ function MessageListContent({ sessionId }: { sessionId: string }) {
           )}
 
           <div className="flex min-w-0 flex-col gap-8 md:gap-10">
-            {messages.map((msg, i) =>
-              msg.role === "user" ? (
-                <UserMessage
-                  key={msg.id}
-                  message={msg}
-                  sessionId={sessionId}
-                />
-              ) : (
-                <AssistantMessage
-                  key={msg.id}
-                  message={msg}
-                  sessionId={sessionId}
-                  isLast={i === messages.length - 1}
-                />
-              ),
+            {rows.slice(0, turnStart)}
+            {turnStart < messages.length && (
+              <div ref={turnRef} className="flex min-h-[calc(100cqh-0.75rem-1.5rem)] flex-col gap-8 md:min-h-[calc(100cqh-0.75rem-2.5rem)] md:gap-10">
+                {rows.slice(turnStart)}
+              </div>
             )}
           </div>
         </div>
