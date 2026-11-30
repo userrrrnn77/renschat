@@ -17,6 +17,7 @@ import {
   sanitizeAssistantText,
 } from "../../lib/sanitizeAssistantText";
 import { errorI18nKey, errorKind, isRetryable } from "../../lib/errorMessages";
+import { RatingWidget } from "./RatingWidget";
 
 export function AssistantMessage({
   message,
@@ -202,6 +203,9 @@ export function AssistantMessage({
             )}
             {t("common.copy")}
           </button>
+          {message.status === "done" && !message.id.startsWith("tmp-") && (
+            <RatingWidget sessionId={sessionId} messageId={message.id} />
+          )}
           {canRegenerate && (
             <button
               type="button"

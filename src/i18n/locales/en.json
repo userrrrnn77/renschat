@@ -1,4 +1,17 @@
 {
+  "projects": {
+    "title": "Project",
+    "none": "No project",
+    "create": "Create project",
+    "name": "Project name",
+    "instructions": "Project instructions (one per line)",
+    "save": "Save and use",
+    "detach": "Detach from project",
+    "scope": "Instruction changes apply to all chats in this project.",
+    "loadError": "Could not load projects.",
+    "saveError": "Could not save changes.",
+    "retry": "Try again"
+  },
   "app": {
     "offlineDesc": "Make sure the RensChat backend is running.",
     "offlineTitle": "Cannot connect to server",
@@ -212,6 +225,27 @@
     "assetExpired": "This media has expired and cannot be recovered.",
     "busy": "Server is busy processing another request. Try again in a moment.",
     "entitlementRequired": "This feature requires additional access."
+  },
+  "feedback": {
+    "ariaUp": "Thumbs up",
+    "ariaDown": "Thumbs down",
+    "savedUp": "You marked this answer as helpful.",
+    "savedDown": "You marked this answer as not helpful.",
+    "saveError": "Failed to save rating. Please try again.",
+    "removeError": "Failed to remove rating. Please try again.",
+    "reasonTitle": "What was off?",
+    "reasonRequired": "Pick a reason before submitting.",
+    "notePlaceholder": "Short note (optional, max 2000 chars)...",
+    "submit": "Submit",
+    "cancel": "Cancel",
+    "regenerated": "This answer was regenerated. Rating applies to the previous version.",
+    "reasons": {
+      "wrong_context": "Wrong context",
+      "code_broke": "Code broke",
+      "factual_error": "Factual error",
+      "format_mismatch": "Format mismatch",
+      "other": "Other"
+    }
   },
   "landing": {
     "brand": "RensChat",
@@ -483,6 +517,66 @@
     "personalityDesc": "Set RensChat's default style when replying to you.",
     "memory": "Saved memory",
     "memoryDesc": "Notes saved to your account that you can edit anytime.",
-    "usageDesc": "View your token and media usage statistics."
+    "usageDesc": "View your token and media usage statistics.",
+    "privacyData": "Data & Privacy",
+    "privacyDataDesc": "Manage data export and account deletion."
+  },
+  "exportJob": {
+    "title": "Data Export",
+    "requestTitle": "Create export archive",
+    "requestDesc": "Choose the scope: your full account or a single conversation.",
+    "accountOption": "Full account",
+    "conversationOption": "Single conversation",
+    "conversationLabel": "Pick a conversation",
+    "submit": "Request export",
+    "requesting": "Sending request…",
+    "status": {
+      "queued": "Queued",
+      "running": "Preparing archive",
+      "ready": "Archive ready",
+      "failed": "Failed to build archive",
+      "expired": "Archive expired"
+    },
+    "download": "Download archive",
+    "artifactError": "Could not create download link",
+    "ttl": "Archive available until {{date}}",
+    "sizeInfo": "Size: {{size}}",
+    "empty": "No exports yet.",
+    "error": "Failed to load exports.",
+    "rateLimited": "Too many export requests. Try again later."
+  },
+  "deletionJob": {
+    "title": "Delete account",
+    "warning": "This will delete all your data: conversations, messages, attachments, notes, and preferences. This cannot be undone.",
+    "passwordLabel": "Confirm password",
+    "passwordPlaceholder": "Enter account password",
+    "confirmLabel": "Type DELETE to confirm",
+    "confirmPlaceholder": "DELETE",
+    "confirmMismatch": "Type DELETE (uppercase) to continue.",
+    "submit": "Delete my account",
+    "submitting": "Processing…",
+    "queuedNotice": "Deletion request accepted. You will be logged out automatically.",
+    "passwordRequired": "Password is required.",
+    "googleReauthRequired": "This account signed in with Google. Please sign out and sign in again with Google to confirm.",
+    "cannotUndo": "After a {{graceDays}}-day grace period, your account and data will be permanently deleted.",
+    "status": {
+      "queued": "Queued",
+      "running": "Deleting data",
+      "completed": "Deletion completed",
+      "failed": "Deletion failed"
+    },
+    "report": {
+      "title": "Deletion report",
+      "entity": "Entity",
+      "count": "Count",
+      "action": "Action",
+      "actions": {
+        "deleted": "Deleted",
+        "deferred": "Deferred",
+        "review": "Needs review"
+      },
+      "backupNote": "Internal backups are kept for {{days}} days before permanent deletion."
+    },
+    "error": "Failed to process account deletion."
   }
 }

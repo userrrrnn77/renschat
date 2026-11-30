@@ -247,6 +247,7 @@ export interface User {
 }
 
 export interface SessionItem {
+  projectId?: string | null;
   id: string;
   title: string;
   titleAuto: boolean;

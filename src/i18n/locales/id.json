@@ -1,4 +1,17 @@
 {
+  "projects": {
+    "title": "Proyek",
+    "none": "Tanpa proyek",
+    "create": "Buat proyek",
+    "name": "Nama proyek",
+    "instructions": "Instruksi proyek (satu per baris)",
+    "save": "Simpan dan gunakan",
+    "detach": "Lepas dari proyek",
+    "scope": "Perubahan instruksi berlaku untuk semua chat di proyek ini.",
+    "loadError": "Gagal memuat proyek.",
+    "saveError": "Gagal menyimpan perubahan.",
+    "retry": "Coba lagi"
+  },
   "app": {
     "offlineDesc": "Pastikan backend RensChat sudah berjalan.",
     "offlineTitle": "Tidak bisa terhubung ke server",
@@ -209,6 +222,27 @@
     "assetExpired": "Media ini sudah kedaluwarsa dan tidak bisa dipulihkan.",
     "busy": "Server sedang sibuk memproses permintaan lain. Coba lagi sebentar lagi.",
     "entitlementRequired": "Fitur ini memerlukan akses tambahan."
+  },
+  "feedback": {
+    "ariaUp": "Beri rating positif",
+    "ariaDown": "Beri rating negatif",
+    "savedUp": "Kamu menandai jawaban ini membantu.",
+    "savedDown": "Kamu menandai jawaban ini kurang membantu.",
+    "saveError": "Gagal menyimpan rating. Coba lagi.",
+    "removeError": "Gagal menghapus rating. Coba lagi.",
+    "reasonTitle": "Apa yang kurang tepat?",
+    "reasonRequired": "Pilih alasan dulu sebelum mengirim.",
+    "notePlaceholder": "Catatan singkat (opsional, maks 2000 karakter)…",
+    "submit": "Kirim",
+    "cancel": "Batal",
+    "regenerated": "Jawaban ini sudah di-regenerate. Rating berlaku untuk versi lama.",
+    "reasons": {
+      "wrong_context": "Konteks salah",
+      "code_broke": "Kode gagal",
+      "factual_error": "Fakta keliru",
+      "format_mismatch": "Format meleset",
+      "other": "Lainnya"
+    }
   },
   "landing": {
     "brand": "RensChat",
@@ -480,6 +514,66 @@
     "personalityDesc": "Atur gaya bawaan RensChat saat menjawabmu.",
     "memory": "Catatan tersimpan",
     "memoryDesc": "Catatan yang tersimpan di akunmu dan bisa diubah kapan saja.",
-    "usageDesc": "Lihat statistik penggunaan token dan media kamu."
+    "usageDesc": "Lihat statistik penggunaan token dan media kamu.",
+    "privacyData": "Data & Privasi",
+    "privacyDataDesc": "Kelola ekspor data dan penghapusan akun."
+  },
+  "exportJob": {
+    "title": "Ekspor Data",
+    "requestTitle": "Buat arsip ekspor",
+    "requestDesc": "Pilih cakupan: seluruh akun atau satu percakapan.",
+    "accountOption": "Seluruh akun",
+    "conversationOption": "Satu percakapan",
+    "conversationLabel": "Pilih percakapan",
+    "submit": "Minta ekspor",
+    "requesting": "Mengirim permintaan…",
+    "status": {
+      "queued": "Menunggu diproses",
+      "running": "Sedang menyiapkan arsip",
+      "ready": "Arsip siap diunduh",
+      "failed": "Gagal membuat arsip",
+      "expired": "Arsip sudah kedaluwarsa"
+    },
+    "download": "Unduh arsip",
+    "artifactError": "Gagal membuat link unduhan",
+    "ttl": "Arsip tersedia hingga {{date}}",
+    "sizeInfo": "Ukuran: {{size}}",
+    "empty": "Belum ada arsip ekspor.",
+    "error": "Gagal memuat ekspor.",
+    "rateLimited": "Terlalu banyak permintaan ekspor. Coba lagi nanti."
+  },
+  "deletionJob": {
+    "title": "Hapus akun",
+    "warning": "Tindakan ini akan menghapus seluruh data Anda: percakapan, pesan, lampiran, catatan, dan preferensi. Tindakan ini tidak dapat dibatalkan.",
+    "passwordLabel": "Konfirmasi password",
+    "passwordPlaceholder": "Masukkan password akun",
+    "confirmLabel": "Ketik DELETE untuk konfirmasi",
+    "confirmPlaceholder": "DELETE",
+    "confirmMismatch": "Ketik DELETE (huruf besar) untuk melanjutkan.",
+    "submit": "Hapus akun saya",
+    "submitting": "Memproses…",
+    "queuedNotice": "Permintaan penghapusan diterima. Anda akan keluar otomatis.",
+    "passwordRequired": "Password wajib diisi.",
+    "googleReauthRequired": "Akun ini masuk dengan Google. Silakan keluar lalu masuk kembali dengan Google untuk konfirmasi.",
+    "cannotUndo": "Setelah {{graceDays}} hari masa tenggang, akun dan data akan dihapus permanen.",
+    "status": {
+      "queued": "Menunggu diproses",
+      "running": "Sedang menghapus data",
+      "completed": "Penghapusan selesai",
+      "failed": "Penghapusan gagal"
+    },
+    "report": {
+      "title": "Laporan penghapusan",
+      "entity": "Entitas",
+      "count": "Jumlah",
+      "action": "Aksi",
+      "actions": {
+        "deleted": "Dihapus",
+        "deferred": "Ditunda",
+        "review": "Perlu ditinjau"
+      },
+      "backupNote": "Backup internal disimpan {{days}} hari sebelum dihapus permanen."
+    },
+    "error": "Gagal memproses penghapusan akun."
   }
 }

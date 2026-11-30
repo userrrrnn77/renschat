@@ -239,7 +239,190 @@ export interface UpdatePreferencesBody {
   personality: Personality;
 }
 
+// ── Phase 9 — export & deletion types ────────────────────────────
+
+export type ExportJobKind = "account" | "conversation";
+export type ExportJobStatus =
+  | "queued"
+  | "running"
+  | "ready"
+  | "failed"
+  | "expired";
+
+export interface ExportJobView {
+  id: string;
+  kind: ExportJobKind;
+  conversationId: string | null;
+  status: ExportJobStatus;
+  attempts: number;
+  artifactSize: number | null;
+  artifactMime: string;
+  error: { code: string; message: string } | null;
+  report: Record<string, unknown> | null;
+  requestedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  lastSignedAt: string | null;
+  downloadCount: number;
+  expiresAt: string;
+}
+
+export interface ExportArtifactView {
+  url: string;
+  expiresAt: string;
+  size: number;
+  mime: string;
+}
+
+export interface RequestExportBody {
+  kind: ExportJobKind;
+  conversationId?: string;
+  idempotencyKey: string;
+}
+
+export type DeletionJobStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "failed";
+export type DeletionJobPhase =
+  | "revoking_tokens"
+  | "purging"
+  | "reporting"
+  | "done";
+
+export interface DeletionEntityReport {
+  name: string;
+  count: number;
+  action: "deleted" | "deferred" | "review";
+}
+
+export interface DeletionJobView {
+  id: string;
+  status: DeletionJobStatus;
+  phase: DeletionJobPhase;
+  attempts: number;
+  report: {
+    entities: DeletionEntityReport[];
+    backupRetentionDays: number;
+    userId: string;
+  } | null;
+  error: { code: string; message: string } | null;
+  requestedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface RequestDeletionBody {
+  confirm: "DELETE";
+  password: string;
+  idempotencyKey: string;
+}
+
+// ── Feedback (Phase 4) ──────────────────────────────────────────
+// Kontrak mengikuti backend Phase 4. `reason` hanya divalidasi di sisi
+// server (wajib saat rating="down"); FE memvalidasi lebih awal agar UX
+// jelas. Snapshot `promptVersion`/`taskCategory` diisi backend, jangan
+// dikirim dari FE.
+
+export const FEEDBACK_RATINGS = ["up", "down"] as const;
+export type FeedbackRating = (typeof FEEDBACK_RATINGS)[number];
+
+export const FEEDBACK_REASONS = [
+  "wrong_context",
+  "code_broke",
+  "factual_error",
+  "format_mismatch",
+  "other",
+] as const;
+export type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
+
+export interface FeedbackRow {
+  messageId: string;
+  sessionId: string;
+  rating: FeedbackRating;
+  reason: FeedbackReason | null;
+  note: string | null;
+  promptVersion: string | null;
+  taskCategory: string | null;
+  regeneratedOriginal: boolean;
+  supersededBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UpsertFeedbackBody {
+  rating: FeedbackRating;
+  reason?: FeedbackReason;
+  note?: string;
+}
+
+export interface FeedbackAggregateBucket {
+  promptVersion: string;
+  taskCategory: string;
+  up: number;
+  down: number;
+  totalRated: number;
+  regeneratedFromDown: number;
+  totalAssistantMessages: number;
+}
+
+export interface FeedbackAggregateResult {
+  buckets: FeedbackAggregateBucket[];
+  totals: {
+    up: number;
+    down: number;
+    totalRated: number;
+    regeneratedFromDown: number;
+    totalAssistantMessages: number;
+  };
+  window: { from: string; to: string };
+}
+
+export interface SanitizedFeedbackCase {
+  messageId: string;
+  sessionId: string;
+  runId: string;
+  rating: FeedbackRating;
+  reason: FeedbackReason | null;
+  note: string | null;
+  promptVersion: string | null;
+  taskCategory: string | null;
+  regeneratedOriginal: boolean;
+  supersededBy: string | null;
+  createdAt: string;
+  traceRef: string;
+}
+
+export interface FeedbackCasesResult {
+  cases: SanitizedFeedbackCase[];
+  sanitized: true;
+  note: string;
+}
+
+export interface ChatProject {
+  id: string;
+  name: string;
+  instructions: string[];
+}
+
 export const api = {
+  projects: {
+    list: (signal: AbortSignal) =>
+      fetchApi<{ items: ChatProject[] }>("/projects?archived=false", { signal }),
+    get: (id: string, signal: AbortSignal) =>
+      fetchApi<ChatProject>(`/projects/${id}`, { signal }),
+    create: (name: string, instructions: string[]) =>
+      fetchApi<ChatProject>("/projects", {
+        method: "POST",
+        body: JSON.stringify({ name, instructions }),
+      }),
+    updateInstructions: (id: string, instructions: string[]) =>
+      fetchApi<ChatProject>(`/projects/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ instructions }),
+      }),
+  },
   auth: {
     me: () => fetchApi<User>("/auth/me"),
     login: (body: LoginBody) =>
@@ -324,8 +507,82 @@ export const api = {
         }),
       clear: () => fetchApi<void>("/me/memory", { method: "DELETE" }),
     },
+    // Phase 9 — ekspor data & penghapusan akun.
+    exportData: {
+      request: (body: RequestExportBody) =>
+        fetchApi<ExportJobView>("/me/export", {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      status: (id: string) => fetchApi<ExportJobView>(`/me/export/${id}`),
+      artifact: (id: string) =>
+        fetchApi<ExportArtifactView>(`/me/export/${id}/artifact`, {
+          method: "POST",
+        }),
+    },
+    deleteAccount: {
+      request: (body: RequestDeletionBody) =>
+        fetchApi<DeletionJobView>("/me/delete", {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      status: (id: string) =>
+        fetchApi<DeletionJobView>(`/me/delete/${id}`),
+    },
   },
   jobs: {
     get: (id: string) => fetchApi<JobInfo>(`/jobs/${id}`),
+  },
+  feedback: {
+    /** GET per message. Auth-scoped; user lain 404. */
+    get: (sessionId: string, messageId: string) =>
+      fetchApi<{ feedback: FeedbackRow | null }>(
+        `/sessions/${sessionId}/messages/${messageId}/feedback`,
+      ),
+    /**
+     * PUT idempoten. Klik berulang / retry / ganti rating menimpa baris
+     * (userId, messageId) yang sama. Untuk rating="down", `reason` wajib
+     * (backend 400 tanpa reason).
+     */
+    upsert: (
+      sessionId: string,
+      messageId: string,
+      body: UpsertFeedbackBody,
+    ) =>
+      fetchApi<{ feedback: FeedbackRow }>(
+        `/sessions/${sessionId}/messages/${messageId}/feedback`,
+        { method: "PUT", body: JSON.stringify(body) },
+      ),
+    /** DELETE idempoten → 204, aman dari race. */
+    withdraw: (sessionId: string, messageId: string) =>
+      fetchApi<void>(
+        `/sessions/${sessionId}/messages/${messageId}/feedback`,
+        { method: "DELETE" },
+      ),
+    /**
+     * Agregat per (promptVersion, taskCategory). Saat ini user-scoped;
+     * dasbor tim butuh admin middleware di backend (lihat pending).
+     */
+    aggregate: (query?: { from?: string; to?: string }) => {
+      const params = new URLSearchParams();
+      if (query?.from) params.set("from", query.from);
+      if (query?.to) params.set("to", query.to);
+      const qs = params.toString();
+      return fetchApi<FeedbackAggregateResult>(
+        `/feedback/aggregate${qs ? `?${qs}` : ""}`,
+      );
+    },
+    /** Ekspor kasus tersanitasi (tanpa blok chat). */
+    cases: (query?: { rating?: FeedbackRating; limit?: number }) => {
+      const params = new URLSearchParams();
+      if (query?.rating) params.set("rating", query.rating);
+      if (query?.limit !== undefined) {
+        params.set("limit", String(query.limit));
+      }
+      const qs = params.toString();
+      return fetchApi<FeedbackCasesResult>(
+        `/feedback/cases${qs ? `?${qs}` : ""}`,
+      );
+    },
   },
 };
