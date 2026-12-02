@@ -6,6 +6,7 @@ import { useUIStore } from "./uiStore";
 import { useToastStore } from "./toastStore";
 import { api, ApiError, fetchApi, fetchApiResponse } from "../lib/api";
 import { parseSse } from "../lib/sse";
+import { normalizeWebSources } from "../lib/webSources";
 import type {
   ChatMessage,
   GenerationInput,
@@ -17,6 +18,13 @@ import type {
 import { useSessionsStore } from "./sessionsStore";
 import { useComposerStore } from "./composerStore";
 import { decodeUserTurn } from "../lib/userTurn";
+import {
+  cancelResearchProgress,
+  mergeResearchProgress,
+  isResearchProgress,
+  type ResearchProgressEvent,
+  type ResearchProgressState,
+} from "../lib/researchProgress";
 
 async function readChatHttpError(
   res: Response,
@@ -64,6 +72,7 @@ interface ChatState {
       streaming: boolean;
       phase: StreamPhase;
       pendingClarification: PendingClarification | null;
+      researchProgress: ResearchProgressState | null;
     }
   >;
   controllers: Record<string, AbortController>;
@@ -82,14 +91,25 @@ interface ChatState {
     }>,
     generation?: GenerationInput,
     editOfMessageId?: string,
+    deepResearch?: boolean,
+    deepThink?: boolean,
   ) => Promise<void>;
-  regenerate: (id: string, messageId: string) => Promise<void>;
+  regenerate: (
+    id: string,
+    messageId: string,
+    deepResearch?: boolean,
+    deepThink?: boolean,
+  ) => Promise<void>;
   stop: (id: string) => void;
   respond: (
     sessionId: string,
     questionId: string,
     answer: string[],
   ) => Promise<void>;
+  applyResearchProgress: (
+    sessionId: string,
+    payload: ResearchProgressEvent,
+  ) => void;
   startEdit: (sessionId: string, messageId: string, text: string) => void;
   cancelEdit: (sessionId: string) => void;
   reset: () => void;
@@ -100,6 +120,8 @@ type SetChatState = (
 ) => void;
 
 function mapServerMessage(m: ServerMessage): ChatMessage {
+  const webSources = normalizeWebSources(m.webSources);
+
   return {
     id: m.id,
     role: m.role === "user" ? "user" : "assistant",
@@ -111,6 +133,7 @@ function mapServerMessage(m: ServerMessage): ChatMessage {
       : {}),
     createdAt: m.createdAt,
     ...(m.sources !== undefined ? { sources: m.sources } : {}),
+    ...(webSources !== undefined ? { webSources } : {}),
     ...(m.truncated ? { truncated: true } : {}),
   };
 }
@@ -139,6 +162,7 @@ function remember(id: string, value?: Ticket) {
   }
 }
 type Snapshot = {
+  researchProgress?: unknown;
   state: string;
   messageId: string;
   userMessageId: string;
@@ -239,6 +263,9 @@ async function recover(
           },
         };
       });
+      if (isResearchProgress(run.researchProgress, id, run.messageId)) {
+        get().applyResearchProgress(id, run.researchProgress);
+      }
       if (terminal) {
         remember(id);
         return;
@@ -418,6 +445,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           streaming: false,
           phase: null,
           pendingClarification: null,
+          researchProgress: null,
         },
       },
     }));
@@ -440,6 +468,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             streaming: false,
             phase: null,
             pendingClarification: null,
+            researchProgress: null,
           },
         },
       }));
@@ -520,7 +549,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  send: async (sessionId, text, attachments, generation, editOfMessageId) => {
+  send: async (
+    sessionId,
+    text,
+    attachments,
+    generation,
+    editOfMessageId,
+    deepResearch,
+    deepThink,
+  ) => {
     if (get().controllers[sessionId]) return;
     const ac = new AbortController();
     const tempUserId = `tmp-u-${Date.now()}`;
@@ -575,6 +612,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             streaming: true,
             phase: null,
             pendingClarification: null,
+            researchProgress: null,
             messages,
           },
         },
@@ -594,6 +632,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         editOfMessageId,
         requestId,
         detachable: Boolean(requestId),
+        ...(deepResearch !== undefined ? { deepResearch } : {}),
+        ...(deepThink !== undefined ? { deepThink } : {}),
       });
 
       const deliver = async (): Promise<boolean> => {
@@ -735,7 +775,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  regenerate: async (sessionId, messageId) => {
+  regenerate: async (sessionId, messageId, deepResearch, deepThink) => {
     if (get().controllers[sessionId] || messageId.startsWith("tmp-")) return;
     const previous = get().bySession[sessionId]?.messages.at(-1);
     if (!previous || previous.id !== messageId || previous.role !== "assistant")
@@ -776,6 +816,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             streaming: true,
             phase: null,
             pendingClarification: null,
+            researchProgress: null,
             messages,
           },
         },
@@ -791,7 +832,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
             "Content-Type": "application/json",
             Accept: "text/event-stream",
           },
-          body: JSON.stringify({}),
+          body: JSON.stringify({
+            ...(deepResearch !== undefined ? { deepResearch } : {}),
+            ...(deepThink !== undefined ? { deepThink } : {}),
+          }),
           signal: ac.signal,
         },
       );
@@ -866,6 +910,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   stop: (id) => {
+    set((state) => {
+      const session = state.bySession[id];
+      if (!session?.researchProgress) return state;
+      return {
+        bySession: {
+          ...state.bySession,
+          [id]: {
+            ...session,
+            researchProgress: cancelResearchProgress(session.researchProgress),
+          },
+        },
+      };
+    });
+
     const pending = ticket(id);
     if (!pending) {
       get().controllers[id]?.abort();
@@ -884,6 +942,37 @@ export const useChatStore = create<ChatState>((set, get) => ({
     await fetchApi(`/sessions/${sessionId}/respond`, {
       method: "POST",
       body: JSON.stringify({ questionId, answer }),
+    });
+  },
+
+  applyResearchProgress: (sessionId, payload) => {
+    set((state) => {
+      const session = state.bySession[sessionId];
+      if (!session) return state;
+
+      if (
+        session.messages.at(-1)?.id !== payload.runId ||
+        payload.sessionId !== sessionId
+      )
+        return state;
+      const current = session.researchProgress;
+      if (current?.runId === payload.runId && current.state === "cancelled")
+        return state;
+      const next = mergeResearchProgress(
+        current?.runId === payload.runId ? current : null,
+        payload,
+      );
+      if (!next) return state;
+
+      return {
+        bySession: {
+          ...state.bySession,
+          [sessionId]: {
+            ...session,
+            researchProgress: next,
+          },
+        },
+      };
     });
   },
 
@@ -956,10 +1045,7 @@ interface PendingDelta {
   delta: string;
 }
 
-function applyDeltaBatch(
-  set: SetChatState,
-  batch: PendingDelta[],
-): void {
+function applyDeltaBatch(set: SetChatState, batch: PendingDelta[]): void {
   if (batch.length === 0) return;
   set((s) => {
     const byMessage = new Map<string, Map<number, string>>();
@@ -1054,8 +1140,7 @@ async function consumeStream(
     if (scheduled) return;
     scheduled = true;
     const isVisible =
-      typeof document === "undefined" ||
-      document.visibilityState === "visible";
+      typeof document === "undefined" || document.visibilityState === "visible";
     if (isVisible && typeof requestAnimationFrame === "function") {
       rafId = requestAnimationFrame(() => {
         rafId = null;
@@ -1260,6 +1345,13 @@ function handleEvent(
 
   // ── Session-level events ──────────────────────────────────────
   switch (event) {
+    case "research.progress": {
+      const progress = payload?.payload ?? data;
+      if (isResearchProgress(progress, sessionId, assistantId)) {
+        get().applyResearchProgress(sessionId, progress);
+      }
+      return;
+    }
     case "status":
       set((s) => ({
         bySession: {
@@ -1315,6 +1407,9 @@ function handleEvent(
   let updates: Partial<ChatMessage> | null = null;
 
   switch (event) {
+    case "webSources":
+      updates = { webSources: normalizeWebSources(payload.webSources) };
+      break;
     case "sources":
       updates = { sources: payload.sources as any };
       break;
@@ -1421,6 +1516,12 @@ function handleEvent(
                       ...m,
                       status: payload.status,
                       usage: payload.usage,
+                      webSources:
+                        payload.status !== "done"
+                          ? undefined
+                          : payload.webSources === undefined
+                            ? m.webSources
+                            : normalizeWebSources(payload.webSources),
                       ...(payload.truncated === true
                         ? { truncated: true }
                         : {}),

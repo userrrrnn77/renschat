@@ -6,7 +6,7 @@ import { useMediaStore } from "../../store/mediaStore";
 import { BlockRenderer } from "../blocks/BlockRenderer";
 import { ThinkingIndicator } from "./ThinkingIndicator";
 import { ClarificationCard } from "./ClarificationCard";
-import { ThinkingPanel } from "./ThinkingPanel";
+import { UnifiedProgressPanel } from "./UnifiedProgressPanel";
 import { copyToClipboard } from "../../lib/copy";
 import { Spinner } from "../ui/Spinner";
 import { Copy, Check, RotateCcw } from "lucide-react";
@@ -17,6 +17,7 @@ import {
   sanitizeAssistantText,
 } from "../../lib/sanitizeAssistantText";
 import { errorI18nKey, errorKind, isRetryable } from "../../lib/errorMessages";
+import { WebSourcesList } from "./WebSourcesList";
 import { RatingWidget } from "./RatingWidget";
 
 export function AssistantMessage({
@@ -118,14 +119,17 @@ export function AssistantMessage({
         !pendingClarification &&
         !message.thinking && <ThinkingIndicator phase={phase} />}
 
-      {message.thinking || message.sources ? (
-        <ThinkingPanel
-          phase={phase}
-          durationMs={message.thinking?.durationMs}
-          sources={message.sources}
+      {isLast && (session?.researchProgress?.runId === message.id || message.thinking) && (
+        <UnifiedProgressPanel
+          researchProgress={
+            session?.researchProgress?.runId === message.id
+              ? session.researchProgress
+              : null
+          }
+          thinking={message.thinking ?? null}
           isStreaming={isStreaming}
         />
-      ) : null}
+      )}
 
       <div
         data-reply-source={message.id}
@@ -133,6 +137,7 @@ export function AssistantMessage({
         {message.blocks.map((block, i) => (
           <div key={i}>
             <BlockRenderer
+              webSources={message.status === "done" ? message.webSources : undefined}
               block={block}
               sessionId={sessionId}
               isLast={isLast}
@@ -141,6 +146,10 @@ export function AssistantMessage({
           </div>
         ))}
       </div>
+
+      {message.status === "done" && !!message.webSources?.length && (
+        <WebSourcesList key={message.id} sources={message.webSources} />
+      )}
 
       {showMediaProgress && (
         <div

@@ -1,4 +1,9 @@
 {
+  "webResearch": {
+    "sources": "Sources",
+    "all": "Show all sources",
+    "less": "Show fewer sources"
+  },
   "projects": {
     "title": "Project",
     "none": "No project",
@@ -46,6 +51,16 @@
     "videoLoadError": "Failed to load video"
   },
   "chat": {
+    "progress": {
+      "failed": "Process failed or interrupted",
+      "cancelled": "Cancelled",
+      "done": "Finished processing",
+      "processing": "Processing...",
+      "thinking": "Thinking...",
+      "thinkingHeader": "Thinking Process",
+      "thinkingDesc": "Analyzing context and formulating strategy...",
+      "preparing": "Preparing search..."
+    },
     "turnReceived": "Your request was recorded. Reload the conversation to see any saved result.",
     "commandNotExecuted": "The requested command did not run. Try sending it again.",
     "fileActionIncomplete": "The file request did not complete. Check the available cards or specify the file name.",
@@ -151,6 +166,7 @@
     "second": "{{count}}s"
   },
   "composer": {
+    "deepThinkHint": "Use high reasoning for this answer. Can be combined with DeepSearch.",
     "attachFile": "Attach file",
     "chars": "{{count}} chars",
     "chars_one": "",

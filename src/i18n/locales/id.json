@@ -1,4 +1,9 @@
 {
+  "webResearch": {
+    "sources": "Sumber",
+    "all": "Lihat semua sumber",
+    "less": "Tampilkan lebih sedikit"
+  },
   "projects": {
     "title": "Proyek",
     "none": "Tanpa proyek",
@@ -45,6 +50,16 @@
     "videoLoadError": "Gagal memuat video"
   },
   "chat": {
+    "progress": {
+      "failed": "Proses gagal atau terhenti",
+      "cancelled": "Dibatalkan",
+      "done": "Selesai memproses",
+      "processing": "Memproses...",
+      "thinking": "Proses Berpikir...",
+      "thinkingHeader": "Proses Berpikir",
+      "thinkingDesc": "Menganalisis konteks dan menyusun strategi...",
+      "preparing": "Menyiapkan pencarian..."
+    },
     "turnReceived": "Permintaan sudah tercatat. Muat ulang percakapan untuk melihat hasil yang sudah tersimpan.",
     "commandNotExecuted": "Perintah yang diminta belum dijalankan. Coba kirim ulang.",
     "fileActionIncomplete": "Permintaan file belum selesai. Periksa kartu yang tersedia atau sebutkan nama file yang kamu maksud.",
@@ -149,6 +164,7 @@
     "second": "{{count}} dtk"
   },
   "composer": {
+    "deepThinkHint": "Gunakan reasoning tinggi untuk jawaban ini. Bisa digabung dengan DeepSearch.",
     "attachFile": "Lampirkan file",
     "chars": "{{count}} karakter",
     "chars_other": "",

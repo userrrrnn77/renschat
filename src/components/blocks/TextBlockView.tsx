@@ -1,3 +1,4 @@
+import type { NormalizedWebSource } from "../../lib/webSources";
 // src/components/blocks/TextBlockView.tsx
 import { useMemo, useState } from "react";
 import { Markdown } from "../ui/Markdown";
@@ -11,7 +12,9 @@ const MAX_CHARS = 2200;
 export function TextBlockView({
   block,
   isStreaming,
+  webSources,
 }: {
+  webSources?: NormalizedWebSource[];
   block: TextBlock;
   isStreaming: boolean;
 }) {
@@ -37,7 +40,7 @@ export function TextBlockView({
 
   return (
     <div className="relative">
-      <Markdown>{displayContent}</Markdown>
+      <Markdown webSources={webSources}>{displayContent}</Markdown>
       {canCollapse && (
         <div className="mt-2 flex items-center gap-2">
           <button

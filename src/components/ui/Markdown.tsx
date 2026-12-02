@@ -1,5 +1,7 @@
+import type { NormalizedWebSource } from "../../lib/webSources";
 // src/components/ui/Markdown.tsx
 import ReactMarkdown from "react-markdown";
+import { citationPlugin } from "../../lib/webSources";
 import remarkGfm from "remark-gfm";
 import { CodeBlockView } from "../blocks/CodeBlockView";
 import { cn } from "../../lib/cn";
@@ -18,19 +20,23 @@ function alignStyle(align: Align): { textAlign?: "left" | "center" | "right" } {
 export function Markdown({
   children,
   className,
+  webSources,
 }: {
+  webSources?: NormalizedWebSource[];
   children: string;
   className?: string;
 }) {
   const { t } = useTranslation();
   const source = useMemo(() => sanitizeAssistantText(children), [children]);
 
+  const plugins = useMemo(() => webSources?.length ? [remarkGfm, citationPlugin(webSources)] : [remarkGfm], [webSources]);
+
   if (!source) return null;
 
   return (
     <div className={cn("prose-chat", className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={plugins}
         components={{
           code({ className, children, ...props }: any) {
             const match = /language-(\w+)/.exec(className || "");
@@ -56,9 +62,9 @@ export function Markdown({
           pre({ children }: any) {
             return <>{children}</>;
           },
-          a({ href, children }: any) {
+          a({ href, title, children }: any) {
             return (
-              <a href={href} target="_blank" rel="noopener noreferrer">
+              <a href={href} title={title} target="_blank" rel="noopener noreferrer">
                 {children}
               </a>
             );

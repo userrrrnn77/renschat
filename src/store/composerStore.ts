@@ -28,13 +28,26 @@ export interface PastedText {
   text: string;
 }
 
+const getGlobalMode = (mode: "deepResearch" | "deepThink"): boolean => {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(`renschat.${mode}`) === "true";
+  } catch {
+    return false;
+  }
+};
+
 interface ComposerState {
   userId: string | null;
   hydratedUserId: string | null;
+  globalDeepResearch: boolean;
+  globalDeepThink: boolean;
   drafts: Record<
     string,
     {
       text: string;
+      deepResearch?: boolean;
+      deepThink?: boolean;
       attachments: AttachmentUpload[];
       pastedTexts: PastedText[];
       reply?: ReplyQuote;
@@ -43,6 +56,8 @@ interface ComposerState {
   uploadControllers: Record<string, AbortController>;
   setUser: (userId: string) => void;
   open: (key: string) => () => void;
+  setDeepResearch: (key: string, checked: boolean) => void;
+  setDraftMode: (key: string, mode: "deepResearch" | "deepThink", checked: boolean) => void;
   setText: (key: string, text: string) => void;
   setReply: (key: string, reply: ReplyQuote | null) => void;
   setMessageContext: (
@@ -116,12 +131,16 @@ function deleteServerFile(fileId: string): void {
 }
 
 function toPersistedDraft(draft: {
+  deepResearch?: boolean;
+  deepThink?: boolean;
   text: string;
   attachments: AttachmentUpload[];
   pastedTexts: PastedText[];
   reply?: ReplyQuote;
 }): PersistedDraft {
   return {
+    ...(draft.deepThink ? { deepThink: true } : {}),
+    ...(draft.deepResearch ? { deepResearch: true } : {}),
     text: draft.text,
     attachments: draft.attachments.map((a) => ({
       localId: a.localId,
@@ -154,7 +173,7 @@ function persistDraft(
     (draft.text === "" &&
       draft.attachments.length === 0 &&
       draft.pastedTexts.length === 0 &&
-      !draft.reply)
+      !draft.reply && !draft.deepResearch && !draft.deepThink)
   ) {
     void deleteDraft(userId, key).catch((err: unknown) => {
       // eslint-disable-next-line no-console
@@ -385,6 +404,8 @@ export const useComposerStore = create<ComposerState>((set, get) => {
         const existing = s.drafts[key];
         const merged = existing
           ? {
+              deepResearch: existing.deepResearch ?? persisted.deepResearch,
+              deepThink: existing.deepThink ?? persisted.deepThink,
               text: existing.text || persisted.text,
               pastedTexts:
                 existing.pastedTexts.length > 0
@@ -399,6 +420,8 @@ export const useComposerStore = create<ComposerState>((set, get) => {
             }
           : {
               text: persisted.text,
+              deepResearch: persisted.deepResearch,
+              deepThink: persisted.deepThink,
               pastedTexts: persisted.pastedTexts,
               attachments,
               ...(persisted.reply ? { reply: persisted.reply } : {}),
@@ -545,6 +568,8 @@ export const useComposerStore = create<ComposerState>((set, get) => {
   return {
     userId: null,
     hydratedUserId: null,
+    globalDeepResearch: getGlobalMode("deepResearch"),
+    globalDeepThink: getGlobalMode("deepThink"),
     drafts: {},
     uploadControllers: {},
 
@@ -568,6 +593,25 @@ export const useComposerStore = create<ComposerState>((set, get) => {
         if (!view.signal.aborted) console.warn("Failed to check draft attachments", err);
       });
       return () => view.abort();
+    },
+
+    setDeepResearch: (key, checked) => get().setDraftMode(key, "deepResearch", checked),
+    setDraftMode: (key, mode, checked) => {
+      try {
+        localStorage.setItem(`renschat.${mode}`, String(checked));
+      } catch {}
+      
+      set((state) => ({
+        ...(mode === "deepResearch" ? { globalDeepResearch: checked } : { globalDeepThink: checked }),
+        drafts: {
+          ...state.drafts,
+          [key]: {
+            ...(state.drafts[key] ?? { text: "", attachments: [], pastedTexts: [] }),
+            [mode]: checked,
+          },
+        },
+      }));
+      persistDraft(get().userId, key, get().drafts);
     },
 
     setText: (key, text) => {
@@ -942,6 +986,8 @@ export const useComposerStore = create<ComposerState>((set, get) => {
         const existing = s.drafts[toKey];
         const merged = existing
           ? {
+              deepResearch: fromDraft.deepResearch ?? existing.deepResearch,
+              deepThink: fromDraft.deepThink ?? existing.deepThink,
               text: existing.text || fromDraft.text,
               pastedTexts:
                 existing.pastedTexts.length > 0
@@ -994,14 +1040,17 @@ export const useComposerStore = create<ComposerState>((set, get) => {
       set((s) => ({
         drafts: {
           ...s.drafts,
-          [key]: { text: "", attachments: [], pastedTexts: [] },
+          [key]: { 
+            text: "", 
+            attachments: [], 
+            pastedTexts: [],
+            deepResearch: draft?.deepResearch ?? getGlobalMode("deepResearch"),
+            deepThink: draft?.deepThink ?? getGlobalMode("deepThink"),
+          },
         },
       }));
       if (userId) {
-        void deleteDraft(userId, key).catch((err) => {
-          // eslint-disable-next-line no-console
-          console.warn("failed to delete draft from IndexedDB", err);
-        });
+        persistDraft(userId, key, get().drafts);
       }
     },
 

@@ -1,3 +1,5 @@
+import type { NormalizedWebSource } from "./lib/webSources";
+import type { ResearchProgressEvent } from "./lib/researchProgress";
 // src/types.ts
 export type Cell = string | number | boolean | null;
 
@@ -270,6 +272,7 @@ export interface ServerMessage {
   attachmentIds?: string[];
   attachments?: AttachmentRef[];
   sources?: SourceRef[];
+  webSources?: NormalizedWebSource[];
 }
 
 export interface FileMeta {
@@ -327,6 +330,8 @@ export type StreamEvent =
       event: "clarification.resolved";
       data: { questionId: string; answer: string[] };
     }
+  | { event: "webSources"; data: { webSources: NormalizedWebSource[] } }
+  | { event: "research.progress"; data: ResearchProgressEvent }
   | { event: "sources"; data: { sources: SourceRef[] } }
   | { event: "thinking.delta"; data: { delta: string } }
   | { event: "thinking.end"; data: { durationMs: number } }
@@ -350,6 +355,7 @@ export type StreamEvent =
         messageId: string;
         status: "done" | "aborted" | "error";
         usage: Usage | null;
+        webSources?: NormalizedWebSource[];
       };
     };
 
@@ -384,6 +390,7 @@ export interface ChatMessage {
   error?: { code: string; message: string };
   usage?: Usage | null;
   sources?: SourceRef[];
+  webSources?: NormalizedWebSource[];
   thinking?: { done: boolean; durationMs?: number };
 }
 

@@ -22,6 +22,8 @@ export interface PersistedAttachment {
 }
 
 export interface PersistedDraft {
+  deepResearch?: boolean;
+  deepThink?: boolean;
   text: string;
   attachments: PersistedAttachment[];
   pastedTexts: PersistedPastedText[];

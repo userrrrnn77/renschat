@@ -1,3 +1,4 @@
+import type { NormalizedWebSource } from "../../lib/webSources";
 import type { Block } from "../../types";
 import { TextBlockView } from "./TextBlockView";
 import { CodeBlockView } from "./CodeBlockView";
@@ -15,7 +16,9 @@ export function BlockRenderer({
   sessionId,
   isLast,
   isStreaming,
+  webSources,
 }: {
+  webSources?: NormalizedWebSource[];
   block: Block;
   sessionId: string;
   isLast: boolean;
@@ -25,7 +28,7 @@ export function BlockRenderer({
 
   switch (block.type) {
     case "text":
-      return <TextBlockView block={block} isStreaming={isStreaming} />;
+      return <TextBlockView webSources={webSources} block={block} isStreaming={isStreaming} />;
     case "code":
       return <CodeBlockView block={block} isStreaming={isStreaming} />;
     case "table":

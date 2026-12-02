@@ -7,6 +7,7 @@ import { useChatStore } from "../../store/chatStore";
 import { useSessionsStore } from "../../store/sessionsStore";
 
 import { api } from "../../lib/api";
+import { DeepResearchToggle } from "../chat/DeepResearchToggle";
 import { AttachmentChip } from "./AttachmentChip";
 import { Spinner } from "../ui/Spinner";
 import { PastedTextBubble } from "../chat/PastedTextBubble";
@@ -72,6 +73,12 @@ export function Composer({
   }, [userId, key, open]);
 
   const savedDraft = useComposerStore((s) => s.drafts[key]);
+  const globalDeepResearch = useComposerStore((s) => s.globalDeepResearch);
+  const globalDeepThink = useComposerStore((s) => s.globalDeepThink);
+
+  const deepResearch = savedDraft?.deepResearch ?? globalDeepResearch;
+  const deepThink = savedDraft?.deepThink ?? globalDeepThink;
+  const setDraftMode = useComposerStore((s) => s.setDraftMode);
   const reply = savedDraft?.reply;
   const setReply = useComposerStore((s) => s.setReply);
 
@@ -160,9 +167,7 @@ export function Composer({
       (a) => a.state === "failed",
     );
     if (blockedByFailure) {
-      setError(
-        blockedByFailure.error || t("composer.errors.failedAttachment"),
-      );
+      setError(blockedByFailure.error || t("composer.errors.failedAttachment"));
       return;
     }
     if (snapshot.attachments.some((a) => a.state !== "ready")) {
@@ -255,9 +260,7 @@ export function Composer({
               uploads.some((u) => u.localId === a.localId) &&
               a.state === "failed",
           );
-          setError(
-            failed?.error || t("composer.errors.uploadPastesFailed"),
-          );
+          setError(failed?.error || t("composer.errors.uploadPastesFailed"));
           return;
         }
 
@@ -323,6 +326,8 @@ export function Composer({
         attachments,
         undefined,
         editOfMessageId,
+        deepResearch,
+        deepThink,
       );
 
       if (editOfMessageId) cancelEdit(targetId);
@@ -491,7 +496,7 @@ export function Composer({
           rows={1}
         />
 
-        <div className="mt-2 flex items-end gap-2">
+        <div className="mt-2 flex flex-wrap items-end gap-2">
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={isStreaming || isNew}
@@ -508,6 +513,19 @@ export function Composer({
             className="hidden"
           />
 
+          <DeepResearchToggle
+            checked={deepResearch}
+            onChange={(checked) => setDraftMode(key, "deepResearch", checked)}
+            disabled={isStreaming || isPreparing}
+            locale={i18n.language.startsWith("en") ? "en" : "id"}
+          />
+          <DeepResearchToggle
+            label="DeepThink"
+            description={t("composer.deepThinkHint")}
+            checked={deepThink}
+            onChange={(checked) => setDraftMode(key, "deepThink", checked)}
+            disabled={isStreaming || isPreparing}
+          />
           <div className="flex-1" aria-hidden="true" />
 
           <button

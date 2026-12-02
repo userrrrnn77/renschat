@@ -1,0 +1,187 @@
+import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  Loader2,
+  Sparkles,
+  BrainCircuit,
+} from "lucide-react";
+import { cn } from "../../lib/cn";
+import type { ResearchProgressState } from "../../lib/researchProgress";
+
+interface UnifiedProgressPanelProps {
+  researchProgress: ResearchProgressState | null;
+  thinking: { done: boolean; durationMs?: number } | null;
+  isStreaming: boolean;
+}
+
+export function UnifiedProgressPanel({
+  researchProgress,
+  thinking,
+  isStreaming,
+}: UnifiedProgressPanelProps) {
+  const { t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(true);
+
+  // Auto-collapse kalo udah selesai dan ga streaming lagi
+  useEffect(() => {
+    if (
+      !isStreaming &&
+      (thinking?.done || researchProgress?.state === "done")
+    ) {
+      setIsOpen(false);
+    } else if (isStreaming) {
+      setIsOpen(true);
+    }
+  }, [isStreaming, thinking?.done, researchProgress?.state]);
+
+  if (!researchProgress && !thinking) return null;
+
+  const isDone =
+    researchProgress?.state === "done" || (thinking?.done && !isStreaming);
+  const isFailed = researchProgress?.state === "failed";
+  const isCancelled = researchProgress?.state === "cancelled";
+
+  const getHeaderText = () => {
+    if (isFailed)
+      return t("chat.progress.failed", "Proses gagal atau terhenti");
+    if (isCancelled) return t("chat.progress.cancelled", "Dibatalkan");
+    if (isDone) return t("chat.progress.done", "Selesai memproses");
+    if (researchProgress?.currentLabel) return researchProgress.currentLabel;
+    if (thinking && !thinking.done)
+      return t("chat.progress.thinking", "Proses Berpikir...");
+    return t("chat.progress.processing", "Memproses...");
+  };
+
+  const steps = researchProgress?.steps ?? [];
+  const completedSteps = steps.filter((s) => s.state === "done").length;
+  const percent =
+    steps.length > 0 ? Math.round((completedSteps / steps.length) * 100) : 0;
+
+  return (
+    <div className="mb-4 w-full rounded-xl border border-line bg-surface/50 overflow-hidden text-sm">
+      {/* HEADER */}
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex w-full items-center justify-between px-4 py-3 hover:bg-surface2 transition-colors focus:outline-none focus-visible:bg-surface2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {isFailed ? (
+            <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+          ) : isCancelled ? (
+            <Circle className="w-4 h-4 text-muted shrink-0" />
+          ) : isDone ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+          ) : (
+            <Loader2 className="w-4 h-4 text-blue-500 animate-spin shrink-0" />
+          )}
+          <span
+            className={cn(
+              "font-medium truncate",
+              isFailed ? "text-red-500" : isDone ? "text-muted" : "text-ink",
+            )}>
+            {getHeaderText()}
+          </span>
+          {thinking?.durationMs && isDone && (
+            <span className="text-xs text-muted ml-2">
+              ({(thinking.durationMs / 1000).toFixed(1)}s)
+            </span>
+          )}
+        </div>
+        <div className="text-muted shrink-0 ml-2">
+          {isOpen ? (
+            <ChevronDown className="w-4 h-4" />
+          ) : (
+            <ChevronRight className="w-4 h-4" />
+          )}
+        </div>
+      </button>
+
+      {/* BODY */}
+      {isOpen && (
+        <div className="border-t border-line px-4 py-3 bg-surface flex flex-col gap-3">
+          {/* Progress Bar (Kalo ada steps) */}
+          {steps.length > 0 && !isDone && !isFailed && (
+            <div className="w-full bg-surface2 rounded-full h-1.5 mb-1 overflow-hidden">
+              <div
+                className="bg-blue-500 h-1.5 rounded-full transition-all duration-500 ease-out"
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+          )}
+
+          {/* Thinking Indicator */}
+          {thinking && !thinking.done && (
+            <div className="flex items-start gap-2.5">
+              <BrainCircuit className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+              <div className="flex flex-col">
+                <span className="text-ink font-medium">
+                  {t("chat.progress.thinkingHeader", "Proses Berpikir")}
+                </span>
+                <span className="text-xs text-muted">
+                  {t(
+                    "chat.progress.thinkingDesc",
+                    "Menganalisis konteks dan menyusun strategi...",
+                  )}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Research Steps Timeline */}
+          {steps.length > 0 && (
+            <div className="flex flex-col gap-2 mt-1">
+              {steps.map((step) => {
+                const isRunning = step.state === "running";
+                const isDoneStep = step.state === "done";
+                const isSkipped = step.state === "skipped";
+                const isError = step.state === "failed";
+
+                if (!step.label) return null;
+
+                return (
+                  <div key={step.stepId} className="flex items-center gap-2.5">
+                    {isDoneStep ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    ) : isRunning ? (
+                      <Loader2 className="w-3.5 h-3.5 text-blue-500 animate-spin shrink-0" />
+                    ) : isError ? (
+                      <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                    ) : (
+                      <Circle
+                        className={cn(
+                          "w-3.5 h-3.5 shrink-0",
+                          isSkipped ? "text-muted/30" : "text-muted/50",
+                        )}
+                      />
+                    )}
+                    <span
+                      className={cn(
+                        "text-xs transition-colors",
+                        isRunning ? "text-ink font-medium" : "text-muted",
+                        isSkipped && "line-through opacity-50",
+                      )}>
+                      {step.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Fallback kalo lagi nyari sumber tapi step belum keisi */}
+          {researchProgress && steps.length === 0 && !isDone && (
+            <div className="flex items-center gap-2.5 text-xs text-muted">
+              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+              {t("chat.progress.preparing", "Menyiapkan pencarian...")}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
