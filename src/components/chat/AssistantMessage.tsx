@@ -4,7 +4,6 @@ import { useComposerStore } from "../../store/composerStore";
 import { useChatStore } from "../../store/chatStore";
 import { useMediaStore } from "../../store/mediaStore";
 import { BlockRenderer } from "../blocks/BlockRenderer";
-import { ThinkingIndicator } from "./ThinkingIndicator";
 import { ClarificationCard } from "./ClarificationCard";
 import { UnifiedProgressPanel } from "./UnifiedProgressPanel";
 import { copyToClipboard } from "../../lib/copy";
@@ -38,7 +37,6 @@ export function AssistantMessage({
   const regenerate = useChatStore((s) => s.regenerate);
 
   const session = useChatStore((s) => s.bySession[sessionId]);
-  const phase = session?.phase ?? null;
   const pendingClarification = session?.pendingClarification ?? null;
   const globalStreaming = session?.streaming ?? false;
 
@@ -81,10 +79,19 @@ export function AssistantMessage({
   };
 
   const mp = message.mediaProgress;
+  const hasVisibleOutput = message.blocks.some(
+    (b) =>
+      (b.type === "text" && b.markdown.length > 0) ||
+      (b.type === "code" && b.content.length > 0),
+  );
+  // Media pill only when the composer activity line is not already carrying
+  // the same message: visible output hides the composer line, and a finished
+  // stream leaves the composer idle while a background job keeps running.
   const showMediaProgress =
-    isStreaming &&
     mp !== undefined &&
-    (mp.status === "queued" || mp.status === "running");
+    (mp.status === "queued" || mp.status === "running") &&
+    (!isStreaming || hasVisibleOutput) &&
+    !pendingClarification;
 
   const mediaProgressLabel =
     mp?.kind === "image" ? t("chat.makingImage") : t("chat.makingVideo");
@@ -114,22 +121,20 @@ export function AssistantMessage({
 
   return (
     <div className="flex flex-col gap-4 py-4 group">
-      {message.blocks.length === 0 &&
-        isStreaming &&
+      {isLast &&
         !pendingClarification &&
-        !message.thinking && <ThinkingIndicator phase={phase} />}
-
-      {isLast && (session?.researchProgress?.runId === message.id || message.thinking) && (
-        <UnifiedProgressPanel
-          researchProgress={
-            session?.researchProgress?.runId === message.id
-              ? session.researchProgress
-              : null
-          }
-          thinking={message.thinking ?? null}
-          isStreaming={isStreaming}
-        />
-      )}
+        (session?.researchProgress?.runId === message.id ||
+          message.thinking) && (
+          <UnifiedProgressPanel
+            researchProgress={
+              session?.researchProgress?.runId === message.id
+                ? session.researchProgress
+                : null
+            }
+            thinking={message.thinking ?? null}
+            isStreaming={isStreaming}
+          />
+        )}
 
       <div
         data-reply-source={message.id}

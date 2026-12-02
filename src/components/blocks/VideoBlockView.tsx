@@ -76,9 +76,7 @@ export function VideoBlockView({ block }: { block: VideoBlock }) {
         className="w-full max-h-105 rounded-xl border border-line"
       />
       <div className="flex items-center gap-2 mt-2 text-[11px] text-muted">
-        {remaining && <span>{remaining}</span>}
-        <span>·</span>
-        <span>{t("blocks.stored24h")}</span>
+        <span>{remaining ?? t("blocks.stored24h")}</span>
         <a
           href={url}
           target="_blank"

@@ -4,6 +4,23 @@ import { usePreviewStore } from "./usePreviewStore";
 
 type Theme = "light" | "dark" | "system";
 
+function applyTheme(theme: Theme): void {
+  if (typeof document === "undefined") return;
+  const isDark =
+    theme === "dark" ||
+    (theme === "system" &&
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+}
+
+function readSavedTheme(): Theme {
+  if (typeof localStorage === "undefined") return "system";
+  const saved = localStorage.getItem("theme");
+  if (saved === "light" || saved === "dark" || saved === "system") return saved;
+  return "system";
+}
+
 interface UIState {
   sidebarOpen: boolean;
   theme: Theme;
@@ -22,7 +39,8 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>((set) => {
-  const savedTheme = (localStorage.getItem("theme") as Theme) || "system";
+  const savedTheme = readSavedTheme();
+  applyTheme(savedTheme);
   const savedSidebar = localStorage.getItem("sidebarOpen") !== "false";
   const initialPreview = usePreviewStore.getState().activeFile;
 
@@ -42,11 +60,7 @@ export const useUIStore = create<UIState>((set) => {
       }),
     setTheme: (theme) => {
       localStorage.setItem("theme", theme);
-      const isDark =
-        theme === "dark" ||
-        (theme === "system" &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.dataset.theme = isDark ? "dark" : "light";
+      applyTheme(theme);
       set({ theme });
     },
     openPreview: (file) => {
@@ -64,3 +78,13 @@ export const useUIStore = create<UIState>((set) => {
     setSettingsOpen: (open) => set({ settingsOpen: open }),
   };
 });
+
+if (typeof window !== "undefined") {
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const onChange = () => {
+    if (useUIStore.getState().theme === "system") {
+      applyTheme("system");
+    }
+  };
+  mq.addEventListener("change", onChange);
+}

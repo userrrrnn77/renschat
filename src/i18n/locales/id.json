@@ -13,6 +13,12 @@
     "save": "Simpan dan gunakan",
     "detach": "Lepas dari proyek",
     "scope": "Perubahan instruksi berlaku untuk semua chat di proyek ini.",
+    "empty": "Belum ada proyek.",
+    "active": "Proyek aktif",
+    "back": "Kembali",
+    "linkAfterSession": "Pengaitan tersedia setelah chat dibuat.",
+    "detachDesc": "Chat ini tidak akan memakai proyek.",
+    "saveInstructions": "Simpan instruksi",
     "loadError": "Gagal memuat proyek.",
     "saveError": "Gagal menyimpan perubahan.",
     "retry": "Coba lagi"
@@ -31,9 +37,10 @@
     "download": "Unduh",
     "downloadCsv": "Unduh CSV",
     "expand": "Tampilkan semua",
-    "imageExpiredDesc": "Gambar ini disimpan hanya 24 jam. Buat ulang bila masih diperlukan.",
+    "imageExpiredDesc": "Gambar ini sudah tidak tersedia. Buat ulang bila masih diperlukan.",
     "imageExpiredTitle": "Media sudah kedaluwarsa",
     "imageLoadError": "Gagal memuat gambar",
+    "ratioImageLabel": "Rasio gambar",
     "readMore": "Baca selengkapnya",
     "regenerate": "Buat ulang",
     "regenerateCopied": "Permintaan disalin, tempel di kolom chat",
@@ -41,11 +48,11 @@
     "rows": "{{count}} baris",
     "rows_other": "",
     "sendChoices": "Kirim Pilihan",
-    "stored24h": "Disimpan 24 jam",
+    "stored24h": "Tersimpan sementara",
     "toolCallError": "(Sistem mencoba memanggil tool, tetapi formatnya tidak dikenali.)",
     "unsupportedChart": "Tipe grafik tidak didukung",
     "unsupportedContent": "Tipe konten tidak didukung: {{type}}",
-    "videoExpiredDesc": "Video ini disimpan hanya 24 jam. Buat ulang bila masih diperlukan.",
+    "videoExpiredDesc": "Video ini sudah tidak tersedia. Buat ulang bila masih diperlukan.",
     "videoExpiredTitle": "Media sudah kedaluwarsa",
     "videoLoadError": "Gagal memuat video"
   },
@@ -148,6 +155,7 @@
     "timeout": "Waktu habis. Kirim pesan lagi untuk melanjutkan."
   },
   "common": {
+    "skipToContent": "Lewati ke konten utama",
     "cancel": "Batal",
     "close": "Tutup",
     "confirm": "Konfirmasi",
@@ -198,15 +206,15 @@
     "codeCopyError": "Gagal menyalin kode",
     "codeDesc": "Tulis kode ini di pesan donasi supaya kredit masuk otomatis.",
     "copyCode": "Salin kode donasi",
-    "creditsAdded": "Kredit masuk: +{{image}} gambar, +{{video}} video",
-    "desc": "Satu donasi (min. USD 3) langsung memberi <strong>+10 kredit gambar FLUX.3</strong> dan <strong>+4 kredit video Cosmos</strong> sekaligus.",
+    "creditsAdded": "Kredit ditambahkan.",
+    "desc": "Donasi opsional untuk mendukung RensChat. Fitur donasi belum aktif saat ini.",
     "donateOptional": "Donasi (opsional)",
     "donorEmail": "Email donatur",
     "freeNote": "Semua fitur tetap gratis. Donasi bersifat opsional.",
     "kofiNotConfigured": "Halaman Ko-fi belum dikonfigurasi server.",
     "loadingCode": "Memuat kode donasi…",
     "openKofi": "Buka Ko-fi",
-    "title": "Buka fitur ekstra lewat donasi",
+    "title": "Donasi (belum aktif)",
     "txId": "ID transaksi Ko-fi (kofi_transaction_id)",
     "txIdDesc": "Lihat di email konfirmasi Ko-fi atau di halaman Riwayat donasi.",
     "yourCode": "Kode donasi kamu"
@@ -263,40 +271,73 @@
   "landing": {
     "brand": "RensChat",
     "ctaLogin": "Masuk",
-    "ctaPrimary": "Bahas kode gue",
-    "heroTitle": "Kok angka nolnya hilang?",
-    "heroSubtitle": "Bawa potongan kode atau stack trace ke RensChat. Telusuri penyebabnya, bandingkan perbaikannya, lalu cek hasilnya di project lu.",
-    "example": {
+    "nav": {
+      "example": "Contoh",
+      "faq": "FAQ",
+      "menu": "Menu"
+    },
+    "heroTitle": "Dari isi file ke tabel, grafik, dan jawaban.",
+    "heroSubtitle": "Unggah laporan, tanyakan angka yang berubah, lalu lihat rinciannya di chat.",
+    "ctaPrimary": "Mulai chat",
+    "ctaSecondary": "Lihat contoh",
+    "demo": {
+      "label": "Contoh percakapan",
+      "file": "biaya-operasional.csv",
+      "question": "Biaya mana yang naik paling banyak?",
+      "answer": "Biaya listrik naik paling banyak, dari Rp850.000 ke Rp1.100.000. Selisihnya Rp250.000.",
+      "table": "Tabel",
+      "chart": "Grafik",
+      "column": {
+        "pos": "Pos",
+        "june": "Juni",
+        "july": "Juli",
+        "diff": "Selisih"
+      },
+      "rows": {
+        "listrik": "Listrik",
+        "internet": "Internet",
+        "transportasi": "Transportasi"
+      },
+      "unit": "Angka dalam ribu rupiah."
+    },
+    "steps": {
+      "title": "Cara kerja",
+      "one": "Lampirkan laporan",
+      "two": "Tanyakan perubahan",
+      "three": "Periksa hasilnya"
+    },
+    "code": {
+      "title": "Contoh kode",
       "caption": "Contoh debugging · TypeScript",
       "result": "Stoknya 0, tapi yang tampil malah “N/A”.",
       "showFix": "Lihat perbaikannya",
       "explanation": "Operator || memakai nilai pengganti saat qty bernilai 0. Operator ?? hanya memakai nilai pengganti saat qty bernilai null atau undefined. Stok 0 tetap tampil sebagai 0."
     },
-    "work": {
-      "title": "Berikutnya, pekerjaan kantoran",
-      "description": "Saat ini RensChat fokus membantu coding. Berikut beberapa pekerjaan yang ingin kami dukung selanjutnya.",
-      "finance": {
-        "title": "Keuangan dan akuntansi",
-        "example": "Dari CSV transaksi ke rekap pemasukan dan pengeluaran yang bisa ditelusuri kembali ke baris sumber."
-      },
-      "reports": {
-        "title": "Laporan kerja",
-        "example": "Dari catatan harian ke laporan mingguan berisi progres, kendala, dan keputusan yang dibutuhkan."
-      },
-      "meetings": {
-        "title": "Rapat dan koordinasi",
-        "example": "Dari catatan rapat ke daftar keputusan, tugas, penanggung jawab, dan tenggat."
-      }
+    "project": {
+      "title": "Contoh proyek",
+      "caption": "Instruksi proyek di RensChat",
+      "instruction": "Gunakan Bun dan TypeScript",
+      "note": "Atur lewat panel Proyek di sidebar."
     },
-    "video": {
-      "status": "Coming soon",
-      "formats": "Text-to-video (T2V) dan video-to-video (V2V)"
+    "faq": {
+      "title": "Pertanyaan umum",
+      "q1": "File apa yang bisa saya tanyakan?",
+      "a1": "PDF, DOCX, XLS/XLSX, CSV, PPT/PPTX, ODT/ODP, RTF, teks, kode, dan gambar. Hasil ekstraksi bergantung pada isi file; PDF hasil scan memerlukan OCR.",
+      "q2": "Dari mana sumber jawaban web?",
+      "a2": "RensChat membaca URL yang kamu berikan. Pencarian web baru aktif bila fitur DeepSearch diaktifkan server. Sumber yang ditemukan bisa dibuka dari jawaban.",
+      "q3": "Bagaimana saya mengekspor percakapan?",
+      "a3": "Buka Pengaturan → Data & Privasi untuk meminta ekspor akun atau satu percakapan. Status ekspor muncul di panel yang sama.",
+      "more": "Baca FAQ lengkap"
+    },
+    "closing": {
+      "title": "Siap mencoba?",
+      "cta": "Mulai chat"
     },
     "footerNav": "Informasi RensChat",
     "copyright": "© {{year}} RensChat",
     "seo": {
-      "title": "RensChat | Teman debugging",
-      "description": "Bahas kode dan stack trace bersama RensChat. Temukan penyebab error, bandingkan perubahan kode, dan cek hasilnya di project lu."
+      "title": "RensChat | Dari isi file ke tabel, grafik, dan jawaban",
+      "description": "Unggah laporan, tanyakan angka yang berubah, lalu lihat rinciannya di chat."
     }
   },
   "language": {
@@ -306,14 +347,14 @@
   },
   "media": {
     "auto": "Otomatis",
-    "autoCosmos": "Otomatis (Cosmos3 — kredit)",
+    "autoCosmos": "Otomatis",
     "engine": "Engine",
     "examples": "Contoh",
-    "flux3Note": "Model ini memerlukan akses tambahan dari server.",
+    "flux3Note": "Model ini sedang tidak tersedia untuk akunmu.",
     "image": "Gambar",
     "locked": "Terkunci",
     "lockedTooltip": "Model ini sedang tidak tersedia untuk akunmu.",
-    "pythonFree": "Python (gratis)",
+    "pythonFree": "Python",
     "ratio": "Rasio",
     "video": "Video",
     "videoOptions": "Opsi video"
@@ -437,15 +478,48 @@
       "title": "Hubungi Kami"
     },
     "faq": {
-      "content": "<h2>Apa itu RensChat?</h2><p>RensChat adalah asisten AI yang tidak hanya membalas dengan teks, tapi juga bisa merender tabel interaktif, grafik, kartu, membuat file, serta <strong>membuat gambar</strong> secara langsung di dalam chat.</p><h2>Apakah dataku aman?</h2><p>Ya. Kami menggunakan otentikasi JWT yang aman dan file disimpan di storage pribadi (Cloudflare R2). Baca selengkapnya di <a href='/privacy'>Kebijakan Privasi</a>.</p><h2>Format file apa saja yang didukung?</h2><p>Saat ini kami mendukung PDF, DOCX, XLSX, CSV, TXT, Markdown, JSON, serta gambar (PNG, JPG). Untuk <strong>media yang dibuat</strong>, output berupa gambar (PNG/JPEG/WebP) dan video MP4.</p><h2>Apakah gambar yang dibuat AI itu gratis?</h2><p>Gambar dari model <strong>FLUX.2 Klein</strong> sepenuhnya gratis dengan limit harian. Model gambar lain dan video saat ini dinonaktifkan oleh backend.</p><h2>Berapa lama media saya disimpan?</h2><p>Semua media hasil generate disimpan maksimal <strong>24 jam</strong> sejak dibuat, lalu dihapus otomatis. Unduh media yang kamu butuhkan sebelum kedaluwarsa. Setelah kedaluwarsa, media tidak dapat dipulihkan dan perlu dibuat ulang.</p><h2>Apakah media buatan AI ini legal untuk dipakai?</h2><p>Model gambar FLUX.2 Klein tunduk pada FLUX Kommunity License v1.0. Media dari history lama (gambar/video) tetap terbaca dengan lisensi model aslinya. Detail di <a href='/terms'>Syarat & Ketentuan</a>.</p><h2>Model apa yang dipakai RensChat?</h2><p>Generate gambar memakai FLUX.2 Klein. Mode video dan model FLUX.3 dinonaktifkan pada kontrak backend saat ini. UI hanya menampilkan model yang dikembalikan endpoint entitlements.</p><h2>Kenapa AI terkadang salah?</h2><p>Model bahasa besar (LLM) dapat berhalusinasi. Kami sudah menambahkan fitur RAG (Retrieval-Augmented Generation) untuk meminimalisir hal ini, tapi selalu cek ulang informasi kritis.</p>",
-      "title": "Frequently Asked Questions (FAQ)"
+      "items": [
+        {
+          "q": "Apa itu RensChat?",
+          "a": "RensChat membalas dengan teks, tabel interaktif, grafik, kartu, file, dan gambar langsung di dalam chat."
+        },
+        {
+          "q": "Apakah dataku aman?",
+          "a": "RensChat memakai otentikasi JWT dan menyimpan file di storage privat Cloudflare R2. Detail praktik data di <a href='/privacy'>Kebijakan Privasi</a>."
+        },
+        {
+          "q": "Format file apa saja yang didukung?",
+          "a": "PDF, DOCX, XLS/XLSX, CSV, PPT/PPTX, ODT/ODP, RTF, teks, kode, dan gambar. Hasil ekstraksi bergantung pada isi file; PDF hasil scan memerlukan OCR."
+        },
+        {
+          "q": "Apakah gambar yang dibuat AI itu gratis?",
+          "a": "Pembuatan gambar mengikuti ketersediaan dan kuota akun. Unduh hasilnya sebelum masa berlaku berakhir."
+        },
+        {
+          "q": "Berapa lama media saya disimpan?",
+          "a": "Aset media hasil generate ditampilkan dengan waktu kedaluwarsa di UI. Waktu kedaluwarsa tidak sama dengan jaminan waktu penghapusan fisik. Unduh aset yang masih diperlukan sebelum masa berlaku berakhir."
+        },
+        {
+          "q": "Apakah media buatan AI ini legal untuk dipakai?",
+          "a": "Model gambar dan media mengikuti ketentuan penyedia masing-masing. Kamu bertanggung jawab penuh atas penggunaan hasil generate. Lihat <a href='/terms'>Syarat &amp; Ketentuan</a>."
+        },
+        {
+          "q": "Model apa yang dipakai RensChat?",
+          "a": "UI hanya menampilkan model yang dikembalikan endpoint entitlements server. Mode video dan model gambar premium dapat tidak tersedia pada kontrak backend saat ini."
+        },
+        {
+          "q": "Kenapa AI terkadang salah?",
+          "a": "Model bahasa dapat berhalusinasi. RensChat memakai potongan relevan untuk dokumen dan tidak menjamin seluruh berkas dibaca ulang. Verifikasi informasi penting."
+        }
+      ],
+      "title": "Pertanyaan Umum (FAQ)"
     },
     "privacy": {
-      "content": "<h2>1. Data yang Kami Kumpulkan</h2><p>Kami mengumpulkan alamat email, nama, dan riwayat percakapan (termasuk file yang kamu unggah) untuk memberikan layanan yang lebih baik. Untuk media yang dihasilkan AI, kami menyimpan metadata teknis (model, dimensi, durasi) tanpa menyimpan prompt lengkap di log.</p><h2>2. Penggunaan Data</h2><p>Datamu digunakan secara eksklusif untuk memproses permintaan AI, menyimpan riwayat chat, dan meningkatkan kualitas model. Kami TIDAK menjual datamu ke pihak ketiga.</p><h2>3. Data Donasi</h2><p>Untuk memetakan donasi ke akun, kami menyimpan hash email donatur (SHA-256) dan ID transaksi Ko-fi. Email mentah dan token verifikasi webhook <strong>tidak</strong> disimpan maupun di-log. Kamu juga dapat memilih mencocokkan donasi lewat kode donasi <code>RC-XXXXXX</code> yang ditulis di pesan donasi.</p><h2>4. Keamanan</h2><p>Semua data dienkripsi saat transit (HTTPS) dan disimpan di infrastruktur cloud yang aman (MongoDB & Cloudflare R2).</p><h2>5. Penghapusan Data</h2><p>Kamu dapat menghapus sesi chat kapan saja melalui antarmuka. Menghapus sesi akan menghapus riwayat pesan dan file terkait secara permanen dari server. Media hasil generate dihapus otomatis 24 jam setelah dibuat.</p>",
+      "content": "<h2>1. Data yang Kami Proses</h2><p>Untuk akun yang masuk, kami menyimpan email, nama, dan riwayat percakapan termasuk pesan, file yang diunggah, dan hasil ekstraksi. Permintaan AI memakai potongan dokumen yang relevan, bukan seluruh berkas. Saat fitur riset web aktif, kueri dan URL yang diminta dapat diteruskan ke penyedia penelusuran yang dikonfigurasi server.</p><h2>2. Preferensi Lokal</h2><p>Pilihan bahasa dan tema dapat disimpan di penyimpanan lokal peramban dan tidak dikirim ke server. Preferensi lain yang terkait akun (misalnya catatan tersimpan) disimpan di server dan dapat diubah dari Pengaturan.</p><h2>3. Media Hasil Generate</h2><p>Aset media hasil generate ditampilkan dengan waktu kedaluwarsa pada UI. Waktu kedaluwarsa bukan jaminan waktu penghapusan fisik. Akses ke aset media dapat memakai tautan unduh bertanda tangan yang berlaku sementara. Unduh aset yang masih diperlukan sebelum masa berlaku berakhir. Metadata teknis seperti model, dimensi, dan durasi dapat disimpan terpisah dari prompt.</p><h2>4. Feedback</h2><p>Penilaian jawaban disimpan bersama pesan terkait dan tidak otomatis dipakai untuk melatih model.</p><h2>5. Data Donasi Historis</h2><p>Bila kamu pernah mengaitkan donasi ke akun, kami dapat menyimpan hash email donatur (SHA-256) dan ID transaksi Ko-fi. Email mentah dan token verifikasi webhook tidak disimpan di log.</p><h2>6. Ekspor dan Penghapusan</h2><p>Ekspor akun atau satu percakapan dapat diminta dari Pengaturan &rarr; Data &amp; Privasi. Permintaan hapus akun diproses dengan masa tenggang dan status yang dapat dipantau. Menghapus sesi chat menghapus pesan dan lampiran terkait dari antarmuka. File unggahan dan media hasil generate dapat memakai jalur retensi atau backup internal yang berbeda dari tampilan UI, mengikuti jadwal retensi operator.</p><h2>7. Keamanan</h2><p>Data dienkripsi saat transit (HTTPS). File disimpan di storage privat (Cloudflare R2) dan basis data di MongoDB.</p>",
       "title": "Kebijakan Privasi"
     },
     "terms": {
-      "content": "<h2>1. Penerimaan Syarat</h2><p>Dengan mengakses dan menggunakan RensChat, kamu setuju untuk terikat dengan syarat dan ketentuan yang berlaku.</p><h2>2. Penggunaan Layanan</h2><p>RensChat adalah asisten AI generatif. Kamu dilarang menggunakan layanan ini untuk menghasilkan konten ilegal, melanggar hak cipta, atau merugikan pihak lain.</p><h2>3. Batasan Tanggung Jawab</h2><p>AI dapat membuat kesalahan. Selalu verifikasi informasi penting yang dihasilkan oleh sistem. Kami tidak bertanggung jawab atas kerugian yang timbul dari penggunaan hasil AI.</p><h2>4. Media yang Dibuat AI</h2><p>Gambar dan video yang dihasilkan oleh RensChat dibuat oleh model AI (FLUX.2 Klein, FLUX.3 Image Klein, NVIDIA Cosmos3 Nano, atau animasi grafis yang dihasilkan dari kode Python). Semua media dibuat AI dan dapat mengandung ketidakakuratan visual. Kamu bertanggung jawab penuh atas penggunaan hasil generate, termasuk kepatuhan terhadap lisensi model terkait.</p><p><strong>Watermark SynthID</strong> pada output Cosmos3 Nano tidak boleh dihapus. Watermark tersebut adalah penanda bahwa media dihasilkan AI.</p><h2>5. Masa Simpan Media (24 Jam)</h2><p>Media hasil generate (gambar dan video) disimpan maksimal <strong>24 jam</strong> sejak dibuat, lalu dihapus otomatis dari storage. Unduh media yang kamu butuhkan sebelum kedaluwarsa. Setelah kedaluwarsa, media tidak dapat dipulihkan dan kamu perlu membuat ulang.</p><h2>6. Donasi (Opsional)</h2><p>Semua fitur inti RensChat <strong>tetap gratis</strong>. Donasi lewat Ko-fi bersifat <strong>opsional</strong> dan berfungsi membuka model yang lebih berat (FLUX.3 Image Klein untuk gambar, NVIDIA Cosmos3 Nano untuk video). Satu donasi (minimal USD 3) memberi <strong>+10 kredit gambar FLUX.3</strong> dan <strong>+4 kredit video Cosmos</strong> sekaligus. Kredit menumpuk dan tidak kedaluwarsa; generate yang gagal akan mengembalikan kredit. Donasi bukan pembelian; kredit bukan alat tukar dan tidak dapat diuangkan kembali.</p><h2>7. Atribusi Model & Lisensi</h2><p>Gambar FLUX dihasilkan via NVIDIA API. FLUX.3 Image Klein tunduk pada <a href='https://blackforestlabs.ai/flux-1-kommunity-license/' target='_blank' rel='noreferrer'>FLUX Kommunity License v1.0</a>. Video Cosmos dihasilkan via NVIDIA API Trial Terms. Animasi video jalur gratis dihasilkan dari kode Python yang dijalankan di sandbox terisolasi dan dijahit via ffmpeg. Semua penggunaan tunduk pada syarat penyedia model masing-masing.</p><h2>8. Perubahan Layanan</h2><p>Kami berhak mengubah, menangguhkan, atau menghentikan layanan kapan saja tanpa pemberitahuan terlebih dahulu.</p>",
+      "content": "<h2>1. Penerimaan Syarat</h2><p>Dengan mengakses dan menggunakan RensChat, kamu setuju untuk terikat dengan syarat dan ketentuan yang berlaku.</p><h2>2. Penggunaan Layanan</h2><p>RensChat adalah asisten AI generatif. Kamu dilarang menggunakan layanan ini untuk menghasilkan konten ilegal, melanggar hak cipta, atau merugikan pihak lain.</p><h2>3. Batasan Tanggung Jawab</h2><p>AI dapat membuat kesalahan. Selalu verifikasi informasi penting yang dihasilkan oleh sistem. Kami tidak bertanggung jawab atas kerugian yang timbul dari penggunaan hasil AI.</p><h2>4. Media yang Dibuat AI</h2><p>Gambar yang dihasilkan oleh RensChat dibuat oleh model AI dan dapat mengandung ketidakakuratan visual. Kamu bertanggung jawab penuh atas penggunaan hasil generate. Model dan fitur media yang tersedia ditentukan oleh endpoint entitlements server dan dapat berubah kapan saja.</p><h2>5. Masa Berlaku Aset</h2><p>Aset media hasil generate ditampilkan dengan waktu kedaluwarsa di UI. Unduh aset yang dibutuhkan sebelum masa berlaku berakhir. Waktu kedaluwarsa tidak sama dengan jaminan waktu penghapusan fisik.</p><h2>6. Dukungan Sukarela</h2><p>Fitur inti RensChat dapat dipakai tanpa pembayaran. Saluran dukungan sukarela, bila tersedia, tidak mengubah ketentuan penggunaan. Ketersediaan model, kuota, dan fitur media mengikuti konfigurasi server dan endpoint entitlements, bukan komitmen paket berbayar.</p><h2>7. Atribusi Model</h2><p>Model gambar dan media yang tersedia mengikuti ketentuan penyedia masing-masing. Nama model dan lisensi dapat berubah mengikuti ketersediaan dari penyedia. Hubungi kami bila kamu memerlukan informasi lisensi untuk penggunaan tertentu.</p><h2>8. Perubahan Layanan</h2><p>Kami berhak mengubah, menangguhkan, atau menghentikan layanan kapan saja tanpa pemberitahuan terlebih dahulu.</p>",
       "title": "Syarat & Ketentuan"
     },
     "updated": "Terakhir diperbarui:"

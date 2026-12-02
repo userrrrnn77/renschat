@@ -37,16 +37,44 @@ export function ChoicesBlockView({
 
   const canInteract = !isReadOnly && isLast && !isStreaming;
 
+  if (isReadOnly) {
+    const answers = selectedFromAnswer ?? [];
+    if (answers.length === 0) return null;
+
+    // Ratio context is only declared when every option is a known aspect
+    // ratio (same detection as ClarificationCard). Otherwise we show the
+    // original question as the context label.
+    const isRatioContext =
+      !block.multi &&
+      block.options.length >= 2 &&
+      block.options.every((option) =>
+        /^(1:1|16:9|9:16)$/.test(option.value ?? ""),
+      );
+
+    const answerLabels = answers.map((answer) => {
+      const match = block.options.find(
+        (option) => option.value === answer || option.label === answer,
+      );
+      return match?.label ?? answer;
+    });
+    const joined = answerLabels.join(", ");
+
+    return (
+      <div className="my-4 px-3 py-2 border border-line rounded-lg bg-surface text-sm text-muted">
+        {isRatioContext
+          ? `${t("blocks.ratioImageLabel")} · ${joined}`
+          : `${block.question} · ${joined}`}
+      </div>
+    );
+  }
+
   return (
     <div className="my-4 p-5 border border-line rounded-xl bg-surface">
       <p className="font-semibold mb-4">{block.question}</p>
       <div className="flex flex-col gap-2">
         {block.options.map((opt, i) => {
           const val = opt.value || opt.label;
-          const isSelected = isReadOnly
-            ? selectedFromAnswer?.includes(val) ||
-              selectedFromAnswer?.includes(opt.label)
-            : selected.includes(val);
+          const isSelected = selected.includes(val);
           return (
             <button
               key={i}
@@ -64,7 +92,7 @@ export function ChoicesBlockView({
           );
         })}
       </div>
-      {!isReadOnly && block.multi && canInteract && (
+      {block.multi && canInteract && (
         <button
           disabled={selected.length === 0}
           onClick={() => send(sessionId, selected.join(", "), [])}

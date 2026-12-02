@@ -5,7 +5,6 @@ import { Menu as MenuIcon, ChevronDown } from "lucide-react";
 import { useSessionsStore } from "../../store/sessionsStore";
 import { useUIStore } from "../../store/uiStore";
 import { useConfirmStore } from "../../store/confirmStore";
-import { SessionProject } from "./SessionProject";
 import { Menu } from "../ui/Menu";
 
 export function ChatHeader() {
@@ -107,7 +106,6 @@ export function ChatHeader() {
           {t("sidebar.newChat")}
         </span>
       )}
-      {session && <SessionProject key={session.id} session={session} />}
     </header>
   );
 }

@@ -63,7 +63,18 @@ function setJsonLd(data: Record<string, unknown> | undefined): void {
   document.head.appendChild(script);
 }
 
-export function defaultJsonLd(): Record<string, unknown> {
+export function defaultJsonLd(
+  lang: "id" | "en" = "en",
+): Record<string, unknown> {
+  const orgDescription =
+    lang === "id"
+      ? "RensChat adalah asisten AI generatif yang merender teks, kode, tabel, grafik, kartu, file, dan gambar langsung di chat. Blok gambar dan video dari riwayat lama tetap terbaca."
+      : "RensChat is a generative AI assistant that renders text, code, tables, charts, cards, files, and images directly in chat. Legacy image and video blocks remain viewable in history.";
+  const appDescription =
+    lang === "id"
+      ? "Asisten AI generatif dengan tabel interaktif, grafik, file, dan pembuatan gambar menggunakan FLUX.2 Klein. Merender teks, kode, tabel, grafik, kartu, dan file langsung di chat."
+      : "Generative AI assistant with interactive tables, charts, files, and image generation using FLUX.2 Klein. Renders text, code, tables, charts, cards, and files directly in chat.";
+
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -77,8 +88,7 @@ export function defaultJsonLd(): Record<string, unknown> {
           url: `${SITE_URL}/favicon.ico`,
         },
         email: "developer@renschat.web.id",
-        description:
-          "RensChat is a generative AI assistant that renders text, code, tables, charts, cards, files, and images directly in chat. Legacy image and video blocks remain viewable in history.",
+        description: orgDescription,
       },
       {
         "@type": "WebSite",
@@ -96,8 +106,7 @@ export function defaultJsonLd(): Record<string, unknown> {
         operatingSystem: "Web",
         url: `${SITE_URL}/`,
         image: DEFAULT_IMAGE,
-        description:
-          "Generative AI assistant with interactive tables, charts, files, and image generation using FLUX.2 Klein. Renders text, code, tables, charts, cards, and files directly in chat.",
+        description: appDescription,
         offers: {
           "@type": "Offer",
           price: "0",
@@ -113,6 +122,9 @@ export function defaultJsonLd(): Record<string, unknown> {
 function applySeo(input: SeoInput): void {
   const url = `${SITE_URL}${input.path}`;
   const image = input.image ?? DEFAULT_IMAGE;
+  const jsonLang: "id" | "en" = (input.lang ?? "").toLowerCase().startsWith("id")
+    ? "id"
+    : "en";
 
   document.title = input.title;
 
@@ -151,7 +163,7 @@ function applySeo(input: SeoInput): void {
     document.documentElement.setAttribute("lang", input.lang);
   }
 
-  setJsonLd(input.jsonLd ?? defaultJsonLd());
+  setJsonLd(input.jsonLd ?? defaultJsonLd(jsonLang));
 }
 
 export function useSeo(input: SeoInput): void {

@@ -6,17 +6,39 @@ import { SparkleLogo } from "../components/ui/Icons";
 import { useTranslation } from "react-i18next";
 import { useSeo, defaultJsonLd } from "../lib/seo";
 
+// Tanggal revisi tetap per dokumen. Ubah hanya saat isi dokumen berubah.
+const REVISED = {
+  terms: "2026-12-03",
+  privacy: "2026-12-03",
+  faq: "2026-12-03",
+  contact: "2026-12-03",
+} as const;
+
+function resolveLang(i18n: {
+  resolvedLanguage?: string;
+  language: string;
+}): "id" | "en" {
+  const code = (i18n.resolvedLanguage ?? i18n.language).toLowerCase();
+  return code.startsWith("en") ? "en" : "id";
+}
+
 interface LegalLayoutProps {
   title: string;
   contentHtml: string;
   canonicalPath: string;
+  lastUpdated: string;
 }
 
-function LegalLayout({ title, contentHtml }: LegalLayoutProps) {
+function LegalLayout({ title, contentHtml, lastUpdated }: LegalLayoutProps) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   return (
-    <div className="h-screen overflow-y-auto bg-bg">
+    <div className="relative h-screen overflow-y-auto bg-bg">
+      <a
+        href="#static-main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:outline-2 focus:outline-offset-2 focus:outline-accent">
+        {t("common.skipToContent")}
+      </a>
       <nav className="sticky top-0 z-50 bg-bg/80 backdrop-blur-xl border-b border-line">
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link
@@ -34,15 +56,23 @@ function LegalLayout({ title, contentHtml }: LegalLayoutProps) {
         </div>
       </nav>
 
-      <main className="max-w-3xl mx-auto px-6 py-12 md:py-20 rens-page-enter">
+      <main
+        id="static-main"
+        tabIndex={-1}
+        className="max-w-3xl mx-auto px-6 py-12 md:py-20 rens-page-enter">
         <h1 className="text-3xl md:text-4xl font-semibold text-ink mb-4">
           {title}
         </h1>
         <p className="text-muted mb-10 pb-6 border-b border-line">
           {t("static.updated")}{" "}
-          {new Date().toLocaleDateString(
-            i18n.language === "id" ? "id-ID" : "en-US",
-            { day: "numeric", month: "long", year: "numeric" },
+          {new Date(`${lastUpdated}T00:00:00Z`).toLocaleDateString(
+            resolveLang(i18n) === "id" ? "id-ID" : "en-US",
+            {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+              timeZone: "UTC",
+            },
           )}
         </p>
         <div
@@ -59,17 +89,18 @@ export function TermsPage() {
   useSeo({
     title: `${t("static.terms.title")} · RensChat`,
     description:
-      i18n.language === "id"
-        ? "Syarat dan ketentuan penggunaan RensChat: aturan layanan, batasan tanggung jawab, media AI, retensi 24 jam, dan donasi opsional."
-        : "RensChat terms of service: usage rules, limitations of liability, AI media, 24-hour retention, and optional donations.",
+      resolveLang(i18n) === "id"
+        ? "Syarat dan ketentuan penggunaan RensChat: aturan layanan, batasan tanggung jawab, media AI, masa berlaku aset, dan dukungan sukarela."
+        : "RensChat terms of service: usage rules, limitations of liability, AI media, asset expiry, and voluntary support.",
     path: "/terms",
-    lang: i18n.language === "en" ? "en" : "id",
+    lang: resolveLang(i18n),
   });
   return (
     <LegalLayout
       title={t("static.terms.title")}
       contentHtml={t("static.terms.content")}
       canonicalPath="/terms"
+      lastUpdated={REVISED.terms}
     />
   );
 }
@@ -79,97 +110,58 @@ export function PrivacyPage() {
   useSeo({
     title: `${t("static.privacy.title")} · RensChat`,
     description:
-      i18n.language === "id"
-        ? "Kebijakan privasi RensChat: data yang dikumpulkan, penggunaan, keamanan, data donasi, dan cara menghapus data Anda."
-        : "RensChat privacy policy: collected data, usage, security, donation data, and how to delete your data.",
+      resolveLang(i18n) === "id"
+        ? "Kebijakan privasi RensChat: data yang diproses, preferensi lokal, media hasil generate, keamanan, ekspor, dan penghapusan akun."
+        : "RensChat privacy policy: processed data, local preferences, generated media, security, export, and account deletion.",
     path: "/privacy",
-    lang: i18n.language === "en" ? "en" : "id",
+    lang: resolveLang(i18n),
   });
   return (
     <LegalLayout
       title={t("static.privacy.title")}
       contentHtml={t("static.privacy.content")}
       canonicalPath="/privacy"
+      lastUpdated={REVISED.privacy}
     />
   );
 }
 
+type FaqItem = { q: string; a: string };
+
 export function FaqPage() {
   const { t, i18n } = useTranslation();
 
-  const faqGraph = defaultJsonLd()["@graph"] as unknown[];
+  const items = t("static.faq.items", {
+    returnObjects: true,
+  }) as FaqItem[];
+
+  const contentHtml = items
+    .map(({ q, a }) => `<h2>${q}</h2><p>${a}</p>`)
+    .join("");
+
+  const faqGraph = defaultJsonLd(resolveLang(i18n))["@graph"] as unknown[];
   const faqPage = {
     "@type": "FAQPage",
     "@id": "https://renschat.web.id/faq#faqpage",
-    inLanguage: i18n.language === "en" ? "en-US" : "id-ID",
-    mainEntity: [
-      {
-        "@type": "Question",
-        name: "What is RensChat?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "RensChat is an AI assistant that not only replies with text but can also render interactive tables, charts, cards, create files, and generate images and videos directly within the chat.",
-        },
+    inLanguage: resolveLang(i18n) === "en" ? "en-US" : "id-ID",
+    mainEntity: items.map(({ q, a }) => ({
+      "@type": "Question",
+      name: q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: a.replace(/<[^>]+>/g, ""),
       },
-      {
-        "@type": "Question",
-        name: "Is my data safe?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Yes. RensChat uses secure JWT authentication and files are stored in private Cloudflare R2 storage. Chat history stays tied to your account only.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "Is AI image generation free?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Image generation with FLUX.2 Klein is available from the composer toolbar. Video generation and FLUX.3 image models are currently disabled by the backend (MEDIA_DISABLED).",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "How long is generated media stored?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "All generated media is stored for a maximum of 24 hours from creation, then automatically deleted. Download any media you need before it expires.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "Is AI-generated media legal to use?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Images generated by FLUX.2 Klein follow the FLUX Kommunity License v1.0. Existing Cosmos videos follow NVIDIA API Trial Terms. Legacy media generated before the current backend contract may still include the SynthID watermark.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "What AI models power RensChat?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "Image generation currently uses FLUX.2 Klein. Video and FLUX.3 image models are not currently available. The frontend only advertises models returned by the backend capability endpoint.",
-        },
-      },
-      {
-        "@type": "Question",
-        name: "What file formats are supported?",
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: "RensChat supports PDF, DOCX, XLSX, CSV, TXT, Markdown, JSON, and images (PNG, JPG). Generated media output is PNG/JPEG/WebP images and MP4 videos.",
-        },
-      },
-    ],
+    })),
   };
 
   useSeo({
     title: `${t("static.faq.title")} · RensChat`,
     description:
-      i18n.language === "id"
-        ? "Jawaban singkat untuk pertanyaan umum tentang RensChat: fitur, keamanan, format file, media AI, donasi, dan cara kerja RAG."
-        : "Short answers to common questions about RensChat: features, security, file formats, AI media, donations, and how RAG works.",
+      resolveLang(i18n) === "id"
+        ? "Jawaban singkat untuk pertanyaan umum tentang RensChat: fitur, keamanan, format file, media AI, dan cara kerja."
+        : "Short answers to common questions about RensChat: features, security, file formats, AI media, and how it works.",
     path: "/faq",
-    lang: i18n.language === "en" ? "en" : "id",
+    lang: resolveLang(i18n),
     jsonLd: {
       "@context": "https://schema.org",
       "@graph": [...faqGraph, faqPage],
@@ -179,8 +171,9 @@ export function FaqPage() {
   return (
     <LegalLayout
       title={t("static.faq.title")}
-      contentHtml={t("static.faq.content")}
+      contentHtml={contentHtml}
       canonicalPath="/faq"
+      lastUpdated={REVISED.faq}
     />
   );
 }
@@ -190,11 +183,11 @@ export function ContactPage() {
   useSeo({
     title: `${t("static.contact.title")} · RensChat`,
     description:
-      i18n.language === "id"
+      resolveLang(i18n) === "id"
         ? "Hubungi tim RensChat untuk bantuan, masukan, atau laporan bug. Email support developer@renschat.web.id."
         : "Contact the RensChat team for support, feedback, or bug reports. Email developer@renschat.web.id.",
     path: "/contact",
-    lang: i18n.language === "en" ? "en" : "id",
+    lang: resolveLang(i18n),
   });
   return (
     <LegalLayout
@@ -225,6 +218,7 @@ export function ContactPage() {
       </div>
     `}
       canonicalPath="/contact"
+      lastUpdated={REVISED.contact}
     />
   );
 }

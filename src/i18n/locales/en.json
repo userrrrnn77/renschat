@@ -13,6 +13,12 @@
     "save": "Save and use",
     "detach": "Detach from project",
     "scope": "Instruction changes apply to all chats in this project.",
+    "empty": "No projects yet.",
+    "active": "Active project",
+    "back": "Back",
+    "linkAfterSession": "Linking is available after the chat is created.",
+    "detachDesc": "This chat will not use a project.",
+    "saveInstructions": "Save instructions",
     "loadError": "Could not load projects.",
     "saveError": "Could not save changes.",
     "retry": "Try again"
@@ -31,9 +37,10 @@
     "download": "Download",
     "downloadCsv": "Download CSV",
     "expand": "Show all",
-    "imageExpiredDesc": "This image is stored for 24 hours only. Recreate if still needed.",
+    "imageExpiredDesc": "This image is no longer available. Recreate if still needed.",
     "imageExpiredTitle": "Media expired",
     "imageLoadError": "Failed to load image",
+    "ratioImageLabel": "Image ratio",
     "readMore": "Read more",
     "regenerate": "Regenerate",
     "regenerateCopied": "Request copied, paste in chat input",
@@ -42,11 +49,11 @@
     "rows_one": "",
     "rows_other": "",
     "sendChoices": "Send Choices",
-    "stored24h": "Stored for 24 hours",
+    "stored24h": "Stored temporarily",
     "toolCallError": "(The system tried to call a tool, but the format was not recognized.)",
     "unsupportedChart": "Unsupported chart type",
     "unsupportedContent": "Unsupported content type: {{type}}",
-    "videoExpiredDesc": "This video is stored for 24 hours only. Recreate if still needed.",
+    "videoExpiredDesc": "This video is no longer available. Recreate if still needed.",
     "videoExpiredTitle": "Media expired",
     "videoLoadError": "Failed to load video"
   },
@@ -150,6 +157,7 @@
     "timeout": "Time's up. Send a message to continue."
   },
   "common": {
+    "skipToContent": "Skip to main content",
     "cancel": "Cancel",
     "close": "Close",
     "confirm": "Confirm",
@@ -201,15 +209,15 @@
     "codeCopyError": "Failed to copy code",
     "codeDesc": "Write this code in the Ko-fi donation message so credits are added automatically.",
     "copyCode": "Copy donation code",
-    "creditsAdded": "Credits added: +{{image}} images, +{{video}} videos",
-    "desc": "One donation (min. USD 3) instantly gives <strong>+10 FLUX.3 image credits</strong> and <strong>+4 Cosmos video credits</strong> at once.",
+    "creditsAdded": "Credits added.",
+    "desc": "Optional donation to support RensChat. Donations are not currently active.",
     "donateOptional": "Donation (optional)",
     "donorEmail": "Donor email",
     "freeNote": "All features remain free. Donations are optional.",
     "kofiNotConfigured": "Ko-fi page not configured on server.",
     "loadingCode": "Loading donation code...",
     "openKofi": "Open Ko-fi",
-    "title": "Unlock extra features via donation",
+    "title": "Donation (not active)",
     "txId": "Ko-fi transaction ID (kofi_transaction_id)",
     "txIdDesc": "See in the Ko-fi confirmation email or in the Donation History page.",
     "yourCode": "Your donation code"
@@ -266,40 +274,73 @@
   "landing": {
     "brand": "RensChat",
     "ctaLogin": "Sign in",
-    "ctaPrimary": "Debug my code",
-    "heroTitle": "Where did the zero go?",
-    "heroSubtitle": "Bring a snippet or a stack trace to RensChat. Trace the cause, compare the fix, and check the result in your project.",
-    "example": {
+    "nav": {
+      "example": "Example",
+      "faq": "FAQ",
+      "menu": "Menu"
+    },
+    "heroTitle": "Turn a file into tables, charts, and answers.",
+    "heroSubtitle": "Upload a report, ask which numbers changed, and see the breakdown in chat.",
+    "ctaPrimary": "Start chatting",
+    "ctaSecondary": "View example",
+    "demo": {
+      "label": "Example conversation",
+      "file": "biaya-operasional.csv",
+      "question": "Which cost increased the most?",
+      "answer": "Electricity rose the most, from Rp850,000 to Rp1,100,000. The difference is Rp250,000.",
+      "table": "Table",
+      "chart": "Chart",
+      "column": {
+        "pos": "Item",
+        "june": "June",
+        "july": "July",
+        "diff": "Difference"
+      },
+      "rows": {
+        "listrik": "Electricity",
+        "internet": "Internet",
+        "transportasi": "Transportation"
+      },
+      "unit": "Figures in thousands of rupiah."
+    },
+    "steps": {
+      "title": "How it works",
+      "one": "Attach the report",
+      "two": "Ask what changed",
+      "three": "Check the result"
+    },
+    "code": {
+      "title": "Code example",
       "caption": "Worked example · TypeScript",
       "result": "Stock is 0, but the page displays “N/A”.",
       "showFix": "Compare the fix",
       "explanation": "The || operator uses the fallback when qty is 0. The ?? operator only uses the fallback when qty is null or undefined, so a stock count of 0 stays visible."
     },
-    "work": {
-      "title": "Up next: everyday office work",
-      "description": "RensChat focuses on coding today. These are the workflows we plan to support next.",
-      "finance": {
-        "title": "Finance and accounting",
-        "example": "Turn a transaction CSV into an income and expense summary with figures you can trace back to the source rows."
-      },
-      "reports": {
-        "title": "Work reports",
-        "example": "Turn daily notes into a weekly report covering progress, blockers, and decisions needed."
-      },
-      "meetings": {
-        "title": "Meetings and coordination",
-        "example": "Turn meeting notes into a list of decisions, tasks, owners, and deadlines."
-      }
+    "project": {
+      "title": "Project example",
+      "caption": "Project instructions in RensChat",
+      "instruction": "Use Bun and TypeScript",
+      "note": "Set it from the Project panel in the sidebar."
     },
-    "video": {
-      "status": "Coming soon",
-      "formats": "Text-to-video (T2V) and video-to-video (V2V)"
+    "faq": {
+      "title": "Common questions",
+      "q1": "Which files can I ask about?",
+      "a1": "PDF, DOCX, XLS/XLSX, CSV, PPT/PPTX, ODT/ODP, RTF, text, code, and images. Extraction depends on the file contents; scanned PDFs need OCR.",
+      "q2": "Where do web sources come from?",
+      "a2": "RensChat reads URLs you provide. Fresh web search only runs when the DeepSearch feature is enabled on the server. Found sources can be opened from the answer.",
+      "q3": "How do I export a conversation?",
+      "a3": "Open Settings → Data & Privacy to request an account or single-conversation export. Export status appears in the same panel.",
+      "more": "Read the full FAQ"
+    },
+    "closing": {
+      "title": "Ready to try it?",
+      "cta": "Start chatting"
     },
     "footerNav": "RensChat information",
     "copyright": "© {{year}} RensChat",
     "seo": {
-      "title": "RensChat | Debug your code",
-      "description": "Work through code and stack traces with RensChat. Find the cause of an error, compare code changes, and check the result in your project."
+      "title": "RensChat | Turn a file into tables, charts, and answers",
+      "description": "Upload a report, ask which numbers changed, and see the breakdown in chat."
     }
   },
   "language": {
@@ -309,14 +350,14 @@
   },
   "media": {
     "auto": "Auto",
-    "autoCosmos": "Auto (Cosmos3 — credits)",
+    "autoCosmos": "Auto",
     "engine": "Engine",
     "examples": "Examples",
-    "flux3Note": "This model requires additional access from the server.",
+    "flux3Note": "This model is currently unavailable for your account.",
     "image": "Image",
     "locked": "Locked",
     "lockedTooltip": "This model is currently unavailable for your account.",
-    "pythonFree": "Python (free)",
+    "pythonFree": "Python",
     "ratio": "Ratio",
     "video": "Video",
     "videoOptions": "Video options"
@@ -440,15 +481,48 @@
       "title": "Contact Us"
     },
     "faq": {
-      "content": "<h2>What is RensChat?</h2><p>RensChat is an AI assistant that not only replies with text but can also render interactive tables, charts, cards, create files, and <strong>generate images</strong> directly within the chat.</p><h2>Is my data safe?</h2><p>Yes. We use secure JWT authentication and files are stored in private storage (Cloudflare R2). Read more in our <a href='/privacy'>Privacy Policy</a>.</p><h2>What file formats are supported?</h2><p>Currently we support PDF, DOCX, XLSX, CSV, TXT, Markdown, JSON, as well as images (PNG, JPG). For <strong>generated media</strong>, the output is images (PNG/JPEG/WebP) and MP4 videos.</p><h2>Is AI image generation free?</h2><p>Images from <strong>FLUX.2 Klein</strong> are completely free with a daily limit. Other image models and videos are currently disabled by the backend.</p><h2>How long is my media stored?</h2><p>All generated media is stored for a maximum of <strong>24 hours</strong> from creation, then automatically deleted. Download the media you need before it expires. After expiration, media cannot be recovered and needs to be regenerated.</p><h2>Is AI-generated media legal to use?</h2><p>FLUX.2 Klein images are subject to the FLUX Kommunity License v1.0. Legacy media (images/videos) from chat history remain viewable under their original model licenses. Details in <a href='/terms'>Terms & Conditions</a>.</p><h2>Which models does RensChat use?</h2><p>Image generation uses FLUX.2 Klein. Video mode and FLUX.3 image models are disabled in the current backend contract. The UI only shows models returned by the entitlements endpoint.</p><h2>Why is the AI sometimes wrong?</h2><p>Large language models (LLMs) can hallucinate. We have added a RAG (Retrieval-Augmented Generation) feature to minimize this, but always double-check critical information.</p>",
+      "items": [
+        {
+          "q": "What is RensChat?",
+          "a": "RensChat replies with text, interactive tables, charts, cards, files, and images directly in the chat."
+        },
+        {
+          "q": "Is my data safe?",
+          "a": "RensChat uses JWT authentication and stores files in private Cloudflare R2 storage. Data practices are described in the <a href='/privacy'>Privacy Policy</a>."
+        },
+        {
+          "q": "Which file formats are supported?",
+          "a": "PDF, DOCX, XLS/XLSX, CSV, PPT/PPTX, ODT/ODP, RTF, text, code, and images. Extraction depends on the file contents; scanned PDFs need OCR."
+        },
+        {
+          "q": "Is AI image generation free?",
+          "a": "Image generation depends on account availability and quota. Download generated media before its expiry."
+        },
+        {
+          "q": "How long is my media stored?",
+          "a": "Generated media assets are shown with their expiry time in the UI. The expiry time is not a guarantee of physical deletion time. Download assets you still need before the expiry."
+        },
+        {
+          "q": "Is AI-generated media legal to use?",
+          "a": "Image and media models follow the terms of their respective providers. You are fully responsible for using generated results. See <a href='/terms'>Terms &amp; Conditions</a>."
+        },
+        {
+          "q": "Which models does RensChat use?",
+          "a": "The UI only shows models returned by the server's entitlements endpoint. Video mode and premium image models may be unavailable in the current backend contract."
+        },
+        {
+          "q": "Why is the AI sometimes wrong?",
+          "a": "Language models can hallucinate. RensChat uses relevant excerpts for documents and does not guarantee the entire file is re-read. Verify important information."
+        }
+      ],
       "title": "Frequently Asked Questions (FAQ)"
     },
     "privacy": {
-      "content": "<h2>1. Data We Collect</h2><p>We collect your email address, name, and chat history (including uploaded files) to provide a better service. For AI-generated media, we store technical metadata (model, dimensions, duration) without storing full prompts in logs.</p><h2>2. Data Usage</h2><p>Your data is used exclusively to process AI requests, store chat history, and improve model quality. We DO NOT sell your data to third parties.</p><h2>3. Donation Data</h2><p>To map donations to accounts, we store hashed donor emails (SHA-256) and Ko-fi transaction IDs. Raw emails and webhook verification tokens are <strong>not</strong> stored or logged. You can also choose to match donations via the donation code <code>RC-XXXXXX</code> written in the donation message.</p><h2>4. Security</h2><p>All data is encrypted in transit (HTTPS) and stored in secure cloud infrastructure (MongoDB & Cloudflare R2).</p><h2>5. Data Deletion</h2><p>You can delete chat sessions at any time through the interface. Deleting a session will permanently remove chat history and related files from the server. Generated media is automatically deleted 24 hours after creation.</p>",
+      "content": "<h2>1. Data We Process</h2><p>For signed-in accounts we store email, name, and conversation history including messages, uploaded files, and extracted content. AI requests use relevant excerpts rather than the entire file. When web research is enabled, query and URL input may be forwarded to the search provider configured by the server.</p><h2>2. Local Preferences</h2><p>Language and theme choices may be stored in browser local storage and are not sent to the server. Other account-tied preferences (for example saved notes) are stored server-side and editable from Settings.</p><h2>3. Generated Media</h2><p>Generated media assets are displayed with an expiry timestamp in the UI. The expiry timestamp is not a guarantee of physical deletion time. Access to media assets may use signed download links that are valid for a limited time. Download assets you still need before the expiry. Technical metadata such as model, dimensions, and duration may be stored separately from prompts.</p><h2>4. Feedback</h2><p>Answer ratings are stored with the related message and are not automatically used to train models.</p><h2>5. Historical Donation Data</h2><p>If you previously linked a donation to your account, we may store hashed donor email (SHA-256) and the Ko-fi transaction ID. Raw email and webhook verification tokens are not logged.</p><h2>6. Export and Deletion</h2><p>Account or single-conversation exports can be requested from Settings &rarr; Data &amp; Privacy. Account deletion requests are processed with a grace period and trackable status. Deleting a chat session removes related messages and attachments from the interface. Uploaded files and generated media may follow different retention or internal-backup paths than the UI suggests, following the operator's retention schedule.</p><h2>7. Security</h2><p>Data is encrypted in transit (HTTPS). Files are stored in private object storage (Cloudflare R2) and the database in MongoDB.</p>",
       "title": "Privacy Policy"
     },
     "terms": {
-      "content": "<h2>1. Acceptance of Terms</h2><p>By accessing and using RensChat, you agree to be bound by the applicable terms and conditions.</p><h2>2. Use of Service</h2><p>RensChat is a generative AI assistant. You are prohibited from using this service to generate illegal content, infringe copyrights, or harm others.</p><h2>3. Limitation of Liability</h2><p>AI can make mistakes. Always verify important information generated by the system. We are not liable for any damages arising from the use of AI results.</p><h2>4. AI-Generated Media</h2><p>Images and videos generated by RensChat are created by AI models (FLUX.2 Klein, FLUX.3 Image Klein, NVIDIA Cosmos3 Nano, or graphic animations generated from Python code). All media is AI-generated and may contain visual inaccuracies. You are fully responsible for the use of generated results, including compliance with related model licenses.</p><p><strong>SynthID Watermark</strong> on Cosmos3 Nano output must not be removed. The watermark is an indicator that the media is AI-generated.</p><h2>5. Media Retention (24 Hours)</h2><p>Generated media (images and videos) is stored for a maximum of <strong>24 hours</strong> from creation, then automatically deleted from storage. Download the media you need before it expires. After expiration, media cannot be recovered and you need to regenerate it.</p><h2>6. Donations (Optional)</h2><p>All core RensChat features remain <strong>free</strong>. Donations via Ko-fi are <strong>optional</strong> and serve to unlock heavier models (FLUX.3 Image Klein for images, NVIDIA Cosmos3 Nano for videos). One donation (minimum USD 3) gives <strong>+10 FLUX.3 image credits</strong> and <strong>+4 Cosmos video credits</strong> at once. Credits accumulate and do not expire; failed generations will refund credits. Donations are not purchases; credits are not currency and cannot be cashed out.</p><h2>7. Model Attribution & Licenses</h2><p>FLUX images are generated via NVIDIA API. FLUX.3 Image Klein is subject to the <a href='https://blackforestlabs.ai/flux-1-kommunity-license/' target='_blank' rel='noreferrer'>FLUX Kommunity License v1.0</a>. Cosmos videos are generated via NVIDIA API Trial Terms. Free path video animations are generated from Python code executed in an isolated sandbox and stitched via ffmpeg. All usage is subject to the respective model providers' terms.</p><h2>8. Service Changes</h2><p>We reserve the right to modify, suspend, or discontinue the service at any time without prior notice.</p>",
+      "content": "<h2>1. Acceptance of Terms</h2><p>By accessing and using RensChat, you agree to be bound by the applicable terms and conditions.</p><h2>2. Use of Service</h2><p>RensChat is a generative AI assistant. You are prohibited from using this service to generate illegal content, infringe copyrights, or harm others.</p><h2>3. Limitation of Liability</h2><p>AI can make mistakes. Always verify important information generated by the system. We are not liable for any damages arising from the use of AI results.</p><h2>4. AI-Generated Media</h2><p>Images generated by RensChat are created by AI models and may contain visual inaccuracies. You are fully responsible for the use of generated results. Available media models and features follow the server's entitlements endpoint and may change at any time.</p><h2>5. Asset Expiry</h2><p>Generated media assets are displayed with their expiry time in the UI. Download assets you need before the expiry. The expiry time is not a guarantee of physical deletion time.</p><h2>6. Voluntary Support</h2><p>Core RensChat features can be used without payment. Optional support channels, where available, do not change the terms of use. Model, quota, and media feature availability follow the server configuration and entitlements endpoint, not a paid plan commitment.</p><h2>7. Model Attribution</h2><p>Image and media models follow the terms of their respective providers. Model names and licenses may change with provider availability. Contact us if you need license information for a particular use.</p><h2>8. Service Changes</h2><p>We reserve the right to modify, suspend, or discontinue the service at any time without prior notice.</p>",
       "title": "Terms & Conditions"
     },
     "updated": "Last updated:"

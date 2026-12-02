@@ -109,6 +109,10 @@ export function SettingsDialog() {
     document.documentElement.lang = lang;
   };
 
+  const currentLang = i18n.resolvedLanguage ?? i18n.language;
+  const isCurrentLang = (lang: "en" | "id") =>
+    currentLang.toLowerCase().startsWith(lang);
+
   const handleSavePersonality = async () => {
     if (savingPers) return;
     setSavingPers(true);
@@ -378,7 +382,7 @@ export function SettingsDialog() {
                           onClick={() => handleLanguageChange("id")}
                           className={cn(
                             "flex-1 py-3 text-sm border rounded-xl transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent flex items-center justify-center gap-2",
-                            i18n.language === "id"
+                            isCurrentLang("id")
                               ? "border-accent bg-accent/5 text-accent font-medium ring-1 ring-accent/20"
                               : "border-line text-muted hover:bg-surface2",
                           )}>
@@ -388,7 +392,7 @@ export function SettingsDialog() {
                           onClick={() => handleLanguageChange("en")}
                           className={cn(
                             "flex-1 py-3 text-sm border rounded-xl transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent flex items-center justify-center gap-2",
-                            i18n.language === "en"
+                            isCurrentLang("en")
                               ? "border-accent bg-accent/5 text-accent font-medium ring-1 ring-accent/20"
                               : "border-line text-muted hover:bg-surface2",
                           )}>

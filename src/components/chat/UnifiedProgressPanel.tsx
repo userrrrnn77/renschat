@@ -46,6 +46,24 @@ export function UnifiedProgressPanel({
   const isFailed = researchProgress?.state === "failed";
   const isCancelled = researchProgress?.state === "cancelled";
 
+  // Drop the panel when the terminal state carries no actionable detail:
+  // a bare generic "thinking done" header, or a research run whose steps
+  // were all skipped/empty. Failure and cancellation stay visible because
+  // they still need an explanation.
+  const usefulStepCount = (researchProgress?.steps ?? []).filter(
+    (step) =>
+      step.state === "done" ||
+      step.state === "running" ||
+      step.state === "failed",
+  ).length;
+  if (!isStreaming) {
+    if (!researchProgress) return null;
+    const keepOnFailure =
+      researchProgress.state === "failed" ||
+      researchProgress.state === "cancelled";
+    if (!keepOnFailure && usefulStepCount === 0) return null;
+  }
+
   const getHeaderText = () => {
     if (isFailed)
       return t("chat.progress.failed", "Proses gagal atau terhenti");

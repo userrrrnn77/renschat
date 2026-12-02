@@ -5,7 +5,7 @@ import { Plus, ArrowUp, Square, X, Pencil } from "lucide-react";
 import { useComposerStore } from "../../store/composerStore";
 import { useChatStore } from "../../store/chatStore";
 import { useSessionsStore } from "../../store/sessionsStore";
-
+import { ComposerActivityLine } from "./ComposerActivityLine";
 import { api } from "../../lib/api";
 import { DeepResearchToggle } from "../chat/DeepResearchToggle";
 import { AttachmentChip } from "./AttachmentChip";
@@ -478,6 +478,7 @@ export function Composer({
       )}
 
       <div className="rounded-3xl border border-line bg-surface p-3 shadow-sm transition-colors focus-within:border-accent/50 sm:p-4">
+        <ComposerActivityLine sessionId={sessionId} />
         <textarea
           id={`composer-${key}`}
           ref={textareaRef}
