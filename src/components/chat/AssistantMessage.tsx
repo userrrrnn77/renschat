@@ -1,5 +1,5 @@
 // src/components/chat/AssistantMessage.tsx
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useComposerStore } from "../../store/composerStore";
 import { useChatStore } from "../../store/chatStore";
 import { useMediaStore } from "../../store/mediaStore";
@@ -18,6 +18,10 @@ import {
 import { errorI18nKey, errorKind, isRetryable } from "../../lib/errorMessages";
 import { WebSourcesList } from "./WebSourcesList";
 import { RatingWidget } from "./RatingWidget";
+import { SkyvernJobCard } from "./SkyvernJobCard";
+import { useSkyvernStore } from "../../store/skyvernStore";
+
+const skyvernEnabled = import.meta.env.VITE_SKYVERN_ENABLED === "true";
 
 export function AssistantMessage({
   message,
@@ -28,7 +32,7 @@ export function AssistantMessage({
   sessionId: string;
   isLast: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [copied, setCopied] = useState(false);
 
@@ -39,6 +43,31 @@ export function AssistantMessage({
   const session = useChatStore((s) => s.bySession[sessionId]);
   const pendingClarification = session?.pendingClarification ?? null;
   const globalStreaming = session?.streaming ?? false;
+  // Phase 15B — regenerate/retry ikut mengirim toggle global composer
+  // agar body memenuhi kontrak BE 15A (`deepThink: true|false|undefined`).
+  // Tanpa ini BE menerima `deepThink: undefined` dan jatuh ke default,
+  // padahal user kemungkinan masih mengaktifkan DeepThink.
+  const globalDeepResearch = useComposerStore((s) => s.globalDeepResearch);
+  const globalDeepThink = useComposerStore((s) => s.globalDeepThink);
+
+  // Phase 18B — Skyvern workflow tracking. Selectors dibaca per-field
+  // untuk menghindari re-render boros. `hydrate` idempoten dan hanya
+  // memanggil backend saat cache lokal kosong.
+  const skyvernJobId = useSkyvernStore(
+    (s) => s.jobIdBySession[sessionId] ?? null,
+  );
+  const skyvernJob = useSkyvernStore((s) =>
+    skyvernJobId ? s.jobs[skyvernJobId] ?? null : null,
+  );
+  const hydrateSkyvern = useSkyvernStore((s) => s.hydrate);
+  const reloadSkyvern = useSkyvernStore((s) => s.reload);
+  const stopSkyvern = useSkyvernStore((s) => s.stop);
+  const replaySkyvern = useSkyvernStore((s) => s.start);
+
+  useEffect(() => {
+    if (!skyvernEnabled || !isLast) return;
+    void hydrateSkyvern(sessionId);
+  }, [isLast, sessionId, hydrateSkyvern]);
 
   const errKind = message.error ? errorKind(message.error.code) : null;
   const localizedError = useMemo(() => {
@@ -75,7 +104,12 @@ export function AssistantMessage({
   const handleRegenerate = (): void => {
     if (globalStreaming) return;
     if (message.blocks.length === 0 && message.status !== "error") return;
-    void regenerate(sessionId, message.id);
+    void regenerate(
+      sessionId,
+      message.id,
+      globalDeepResearch,
+      globalDeepThink,
+    );
   };
 
   const mp = message.mediaProgress;
@@ -136,13 +170,29 @@ export function AssistantMessage({
           />
         )}
 
+      {skyvernEnabled && isLast && !pendingClarification && skyvernJob && (
+        <SkyvernJobCard
+          job={skyvernJob}
+          locale={i18n.language.startsWith("en") ? "en" : "id"}
+          onStop={() => void stopSkyvern(skyvernJob.id)}
+          onReload={() => void reloadSkyvern(skyvernJob.id)}
+          onReplay={() =>
+            void replaySkyvern({
+              sessionId,
+              period: skyvernJob.period,
+              refresh: true,
+            })
+          }
+        />
+      )}
+
       <div
         data-reply-source={message.id}
         className="flex min-w-0 flex-col gap-4">
         {message.blocks.map((block, i) => (
           <div key={i}>
             <BlockRenderer
-              webSources={message.status === "done" ? message.webSources : undefined}
+              webSources={message.webSources}
               block={block}
               sessionId={sessionId}
               isLast={isLast}
@@ -152,7 +202,7 @@ export function AssistantMessage({
         ))}
       </div>
 
-      {message.status === "done" && !!message.webSources?.length && (
+      {!!message.webSources?.length && (
         <WebSourcesList key={message.id} sources={message.webSources} />
       )}
 
@@ -202,6 +252,16 @@ export function AssistantMessage({
             </div>
           )}
         </div>
+      )}
+
+      {message.truncated === true && (
+        <p
+          role="status"
+          className="text-xs text-warning bg-warning/10 border border-warning/20 px-2 py-1 rounded-md self-start">
+          {t("chat.outputTruncated", {
+            defaultValue: "Output terpotong karena batas token.",
+          })}
+        </p>
       )}
 
       {!isStreaming && message.blocks.length > 0 && (

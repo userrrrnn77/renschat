@@ -6,20 +6,34 @@ import { cn } from "../../lib/cn";
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/**
+ * Stack modal yang sedang terbuka. Escape hanya menutup modal teratas,
+ * sehingga dialog konfirmasi yang ditumpuk di atas workspace proyek
+ * tidak ikut menutup workspace saat pengguna membatalkan.
+ */
+const modalStack: symbol[] = [];
+
 export function Modal({
   open,
   onClose,
   onExitComplete,
   children,
   className,
+  panelMaxWidth,
+  ariaLabel,
+  ariaLabelledBy,
 }: {
   open: boolean;
   onClose: () => void;
   onExitComplete?: () => void;
   children: React.ReactNode;
   className?: string;
+  panelMaxWidth: React.CSSProperties["maxWidth"];
+  ariaLabel?: string;
+  ariaLabelledBy?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const modalIdRef = useRef<symbol>(Symbol("modal"));
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -27,6 +41,16 @@ export function Modal({
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const id = modalIdRef.current;
+    modalStack.push(id);
+    return () => {
+      const idx = modalStack.indexOf(id);
+      if (idx >= 0) modalStack.splice(idx, 1);
     };
   }, [open]);
 
@@ -44,7 +68,9 @@ export function Modal({
     }, 0);
 
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      if (modalStack[modalStack.length - 1] !== modalIdRef.current) return;
+      onClose();
     };
     window.addEventListener("keydown", handleEsc);
 
@@ -79,6 +105,17 @@ export function Modal({
     }
   };
 
+  const handleFileDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+  };
+
+  const handleFileDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   return createPortal(
     <AnimatePresence onExitComplete={onExitComplete}>
       {open && (
@@ -94,8 +131,17 @@ export function Modal({
           transition={{ duration: 0.16, ease: "easeOut" }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           onKeyDown={handleKeyDown}
+          onDragOver={handleFileDragOver}
+          onDrop={handleFileDrop}
           ref={containerRef}
-          tabIndex={-1}>
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          {...(ariaLabelledBy
+            ? { "aria-labelledby": ariaLabelledBy }
+            : ariaLabel
+              ? { "aria-label": ariaLabel }
+              : {})}>
           <div
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={onClose}
@@ -106,8 +152,9 @@ export function Modal({
               visible: { opacity: 1, scale: 1, y: 0 },
             }}
             transition={{ duration: 0.16, ease: "easeOut" }}
+            style={{ maxWidth: panelMaxWidth, width: "100%" }}
             className={cn(
-              "relative bg-surface border border-line rounded-2xl shadow-xl w-full max-w-md p-6",
+              "relative bg-surface border border-line rounded-2xl shadow-xl",
               className,
             )}>
             {children}

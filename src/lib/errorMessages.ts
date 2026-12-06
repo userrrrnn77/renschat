@@ -4,6 +4,7 @@ export type ErrorKind =
   | "network"
   | "provider"
   | "rate"
+  | "quota"
   | "timeout"
   | "refused"
   | "credits"
@@ -34,6 +35,8 @@ export function errorKind(code: string | undefined): ErrorKind {
     case "HTTP_429":
     case "GENERATION_BUSY":
       return "rate";
+    case "TOKEN_QUOTA_EXCEEDED":
+      return "quota";
     case "JOB_TIMEOUT":
     case "COMMAND_TIMEOUT":
     case "HTTP_504":
@@ -114,6 +117,8 @@ export function errorI18nKey(code: string | undefined): string {
       return "errors.assetExpired";
     case "GENERATION_BUSY":
       return "errors.busy";
+    case "TOKEN_QUOTA_EXCEEDED":
+      return "errors.quotaTokens";
     case "INSUFFICIENT_CREDITS":
       return "errors.credits";
     case "ENTITLEMENT_REQUIRED":

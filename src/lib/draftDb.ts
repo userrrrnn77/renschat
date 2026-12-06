@@ -31,9 +31,33 @@ export interface PersistedDraft {
 }
 
 const DB_NAME = "renschat-drafts";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_DRAFTS = "drafts";
 const STORE_BLOBS = "blobs";
+const STORE_INTENTS = "intents";
+
+export interface PendingIntentAttachment {
+  localId: string;
+  fileId: string | null;
+  name: string;
+  mime: string;
+  size: number;
+}
+
+export interface PendingIntent {
+  requestId: string;
+  userId: string;
+  draftKey: string;
+  phase?: "preparing" | "sending";
+  sessionId?: string;
+  text: string;
+  attachments: PendingIntentAttachment[];
+  reply?: { messageId: string; text: string };
+  deepResearch?: boolean;
+  deepThink?: boolean;
+  editOfMessageId?: string;
+  createdAt: string;
+}
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -53,6 +77,9 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(STORE_BLOBS)) {
         db.createObjectStore(STORE_BLOBS);
       }
+      if (!db.objectStoreNames.contains(STORE_INTENTS)) {
+        db.createObjectStore(STORE_INTENTS);
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () =>
@@ -67,6 +94,51 @@ function draftKey(userId: string, key: string): string {
 
 function blobKey(userId: string, localId: string): string {
   return `${userId}::${localId}`;
+}
+
+function intentKey(userId: string, draftKey: string): string {
+  return `${userId}::${draftKey}`;
+}
+
+export async function savePendingIntent(intent: PendingIntent): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(STORE_INTENTS, "readwrite");
+  tx.objectStore(STORE_INTENTS).put(
+    intent,
+    intentKey(intent.userId, intent.draftKey),
+  );
+  await txDone(tx);
+}
+
+export async function loadPendingIntent(
+  userId: string,
+  draftKey: string,
+): Promise<PendingIntent | null> {
+  const db = await openDb();
+  const tx = db.transaction(STORE_INTENTS, "readonly");
+  const req = tx.objectStore(STORE_INTENTS).get(intentKey(userId, draftKey));
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () =>
+      resolve((req.result as PendingIntent | undefined) ?? null);
+    req.onerror = () =>
+      reject(req.error ?? new Error("Gagal memuat intent"));
+  });
+}
+
+export async function deletePendingIntent(
+  userId: string,
+  draftKey: string,
+  requestId: string,
+): Promise<void> {
+  const db = await openDb();
+  const tx = db.transaction(STORE_INTENTS, "readwrite");
+  const store = tx.objectStore(STORE_INTENTS);
+  const key = intentKey(userId, draftKey);
+  const req = store.get(key);
+  req.onsuccess = () => {
+    if (req.result?.requestId === requestId) store.delete(key);
+  };
+  await txDone(tx);
 }
 
 function txDone(tx: IDBTransaction): Promise<void> {
@@ -192,7 +264,10 @@ export async function deleteFileBlob(
 
 export async function clearUser(userId: string): Promise<void> {
   const db = await openDb();
-  const tx = db.transaction([STORE_DRAFTS, STORE_BLOBS], "readwrite");
+  const tx = db.transaction(
+    [STORE_DRAFTS, STORE_BLOBS, STORE_INTENTS],
+    "readwrite",
+  );
   const prefix = `${userId}::`;
   const clearPrefix = (storeName: string): void => {
     const store = tx.objectStore(storeName);
@@ -207,5 +282,6 @@ export async function clearUser(userId: string): Promise<void> {
   };
   clearPrefix(STORE_DRAFTS);
   clearPrefix(STORE_BLOBS);
+  clearPrefix(STORE_INTENTS);
   await txDone(tx);
 }

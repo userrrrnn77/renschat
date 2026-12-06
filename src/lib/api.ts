@@ -215,7 +215,8 @@ export interface SessionDetailResponse {
 }
 
 export interface PresignRequest {
-  sessionId: string;
+  sessionId?: string;
+  projectId?: string;
   name: string;
   mime: string;
   size: number;
@@ -228,6 +229,14 @@ export interface PresignResponse {
   uploadUrl: string;
   expiresAt: string;
   requiredHeaders: Record<string, string>;
+}
+
+export interface ProjectFileMeta extends FileMeta {
+  contextReadable?: boolean;
+}
+
+export interface ProjectFilesResponse {
+  items: ProjectFileMeta[];
 }
 
 export type FileCompleteResponse = Pick<
@@ -404,6 +413,7 @@ export interface ChatProject {
   id: string;
   name: string;
   instructions: string[];
+  createdAt?: string;
 }
 
 export const api = {
@@ -417,11 +427,34 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ name, instructions }),
       }),
-    updateInstructions: (id: string, instructions: string[]) =>
+    update: (id: string, body: { name?: string; instructions?: string[] }) =>
       fetchApi<ChatProject>(`/projects/${id}`, {
         method: "PATCH",
-        body: JSON.stringify({ instructions }),
+        body: JSON.stringify(body),
       }),
+    delete: (id: string) =>
+      fetchApi<void>(`/projects/${id}`, { method: "DELETE" }),
+    sessions: (
+      id: string,
+      opts?: { cursor?: string; limit?: number },
+      signal?: AbortSignal,
+    ) => {
+      const params = new URLSearchParams();
+      params.set("projectId", id);
+      params.set("limit", String(opts?.limit ?? 20));
+      if (opts?.cursor) params.set("cursor", opts.cursor);
+      return fetchApi<SessionsListResponse>(
+        `/sessions?${params.toString()}`,
+        signal ? { signal } : undefined,
+      );
+    },
+    files: {
+      list: (id: string, signal?: AbortSignal) =>
+        fetchApi<ProjectFilesResponse>(
+          `/projects/${id}/files`,
+          signal ? { signal } : undefined,
+        ),
+    },
   },
   auth: {
     me: () => fetchApi<User>("/auth/me"),
@@ -439,10 +472,14 @@ export const api = {
   },
   sessions: {
     list: (query = "") => fetchApi<SessionsListResponse>(`/sessions${query}`),
-    create: (title?: string) =>
+    create: (title?: string, projectId?: string, firstRequestId?: string) =>
       fetchApi<SessionItem>("/sessions", {
         method: "POST",
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({
+          ...(title !== undefined ? { title } : {}),
+          ...(projectId !== undefined ? { projectId } : {}),
+          ...(firstRequestId !== undefined ? { firstRequestId } : {}),
+        }),
       }),
     get: (id: string, query = "") =>
       fetchApi<SessionDetailResponse>(`/sessions/${id}${query}`),

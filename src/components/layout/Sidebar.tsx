@@ -17,7 +17,7 @@ import { useUIStore } from "../../store/uiStore";
 import { useConfirmStore } from "../../store/confirmStore";
 import { useToastStore } from "../../store/toastStore";
 import { SessionItem } from "./SessionItem";
-import { ProjectPanel } from "./SessionProject";
+import { ProjectModal } from "./ProjectModal";
 import { UserMenu } from "./UserMenu";
 import { SparkleLogo } from "../ui/Icons";
 import { Skeleton } from "../ui/Skeleton";
@@ -43,7 +43,6 @@ export function Sidebar() {
   const askConfirm = useConfirmStore((s) => s.request);
   const groups = selectGroupedSessions();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const projectsButtonRef = useRef<HTMLButtonElement>(null);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
@@ -54,18 +53,6 @@ export function Sidebar() {
   const activeSession = currentSessionId
     ? items.find((s) => s.id === currentSessionId)
     : undefined;
-
-  useEffect(() => {
-    if (!projectsOpen) return;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      setProjectsOpen(false);
-      projectsButtonRef.current?.focus();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [projectsOpen]);
 
   function toggleSelected(id: string) {
     setSelected((ids) =>
@@ -226,10 +213,9 @@ export function Sidebar() {
 
           <div className="px-3 mb-2">
             <button
-              ref={projectsButtonRef}
               type="button"
               aria-expanded={projectsOpen}
-              aria-controls="sidebar-projects"
+              aria-haspopup="dialog"
               onClick={() => setProjectsOpen((open) => !open)}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-ink bg-surface2 hover:bg-accent/10 rounded-full transition-colors">
               <FolderKanban className="w-4 h-4" />
@@ -237,18 +223,16 @@ export function Sidebar() {
             </button>
           </div>
 
-          {projectsOpen && (
-            <div id="sidebar-projects" className="px-3 mb-3">
-              <ProjectPanel
-                key={currentSessionId ?? "new"}
-                session={activeSession}
-                onClose={() => {
-                  setProjectsOpen(false);
-                  projectsButtonRef.current?.focus();
-                }}
-              />
-            </div>
-          )}
+          <ProjectModal
+            open={projectsOpen}
+            onClose={() => setProjectsOpen(false)}
+            session={activeSession}
+            onSelectSession={(id) => {
+              setProjectsOpen(false);
+              navigate(`/chat/${id}`);
+              if (window.innerWidth < 768) toggleSidebar();
+            }}
+          />
 
           {(searchOpen || query) && (
             <div className="px-3 mb-3 relative">

@@ -2,15 +2,28 @@
   "webResearch": {
     "sources": "Sources",
     "all": "Show all sources",
-    "less": "Show fewer sources"
+    "less": "Show fewer sources",
+    "status": {
+      "read": "Read",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "found": "Found"
+    }
   },
   "projects": {
     "title": "Project",
     "none": "No project",
     "create": "Create project",
+    "newProject": "New project",
+    "settingsTitle": "Project settings",
+    "editSettings": "Edit",
+    "noInstructions": "No instructions yet.",
+    "createdAt": "Created {{date}}",
+    "emptyTitle": "Start your first project in RensChat",
+    "emptyBody": "Keep the files, instructions, and chats for one project together.",
     "name": "Project name",
     "instructions": "Project instructions (one per line)",
-    "save": "Save and use",
+    "save": "Save",
     "detach": "Detach from project",
     "scope": "Instruction changes apply to all chats in this project.",
     "empty": "No projects yet.",
@@ -21,7 +34,65 @@
     "saveInstructions": "Save instructions",
     "loadError": "Could not load projects.",
     "saveError": "Could not save changes.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "continue": "Continue",
+    "saved": "Saved",
+    "nameRequired": "Project name is required.",
+    "sessionHistory": "Project session history",
+    "sessionsEmpty": "No sessions in this project yet.",
+    "sessionsError": "Could not load session history.",
+    "loadMore": "Load more",
+    "linkChat": "Link this chat to the project",
+    "unlinkChat": "Unlink this chat from the project",
+    "linkedDesc": "This chat is linked to this project.",
+    "notLinkedDesc": "This chat is not linked to this project.",
+    "linkError": "Could not update the link between this chat and the project.",
+    "deleteProject": {
+      "action": "Delete project",
+      "deleting": "Deleting…",
+      "title": "Delete project \"{{name}}\"?",
+      "description": "Reference files in \"{{name}}\" will be deleted. Related chats stay available as regular chats.",
+      "confirm": "Delete",
+      "error": "Could not delete \"{{name}}\". Try again.",
+      "aria": "Delete project {{name}}"
+    },
+    "referenceArea": "Reference files",
+    "promptArea": "First prompt",
+    "files": {
+      "title": "Reference files",
+      "picker": "Choose files",
+      "drop": "Drop files here",
+      "dropHint": "Images and videos are not allowed.",
+      "dropOverlay": "Drop to add files to {{name}}",
+      "empty": "No files saved to this project yet.",
+      "loadError": "Could not load project files.",
+      "uploadError": "Could not upload this file.",
+      "delete": "Delete file",
+      "deleteError": "Could not delete this file.",
+      "savedOnly": "Saved only",
+      "status": {
+        "pending": "Pending",
+        "processing": "Processing",
+        "ready": "Ready",
+        "failed": "Failed"
+      },
+      "rejectImage": "Image files are not allowed here.",
+      "rejectVideo": "Video files are not allowed here.",
+      "wait": "Wait for uploads to finish.",
+      "removeFailed": "Remove failed files before starting chat."
+    },
+    "prompt": {
+      "title": "First prompt",
+      "placeholder": "Write the first message for this project chat...",
+      "start": "Start chat",
+      "starting": "Starting...",
+      "empty": "Write a prompt first.",
+      "settingsError": "Could not save project settings. Your prompt is still here.",
+      "sessionError": "Could not create the chat.",
+      "sendError": "Could not send the prompt. Try again; the chat is already created.",
+      "waitUploads": "Wait for project uploads to finish.",
+      "removeFailed": "Remove failed files before starting chat."
+    }
   },
   "app": {
     "offlineDesc": "Make sure the RensChat backend is running.",
@@ -194,8 +265,13 @@
       "totalTooLong": "The message and quote exceed the {{limit}}-character limit. Shorten the message first.",
       "uploadPastesFailed": "Pasted-text upload failed. Check the attachment and retry before sending.",
       "failedAttachment": "An attachment failed to upload. Retry or remove it before sending.",
-      "waitForUploads": "Wait for attachments to finish uploading before sending."
-    }
+      "waitForUploads": "Wait for attachments to finish uploading before sending.",
+      "emptyMessage": "Type a message or attach at least one file to send.",
+      "commitPending": "Message is being processed. Refresh to recover status before retrying.",
+      "generic": "Could not send the message. Try again."
+    },
+    "waitingCommit": "Waiting for the server to store your message…",
+    "preparingSession": "Preparing session…"
   },
   "donation": {
     "alreadyDonated": "Already donated but credits not added? Claim here",
@@ -248,7 +324,8 @@
     "uploadUnsupported": "This file type is not supported.",
     "assetExpired": "This media has expired and cannot be recovered.",
     "busy": "Server is busy processing another request. Try again in a moment.",
-    "entitlementRequired": "This feature requires additional access."
+    "entitlementRequired": "This feature requires additional access.",
+    "quotaTokens": "Daily token quota reached. Try again after UTC midnight."
   },
   "feedback": {
     "ariaUp": "Thumbs up",

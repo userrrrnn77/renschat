@@ -43,7 +43,15 @@ export function UnifiedProgressPanel({
 
   const isDone =
     researchProgress?.state === "done" || (thinking?.done && !isStreaming);
-  const isFailed = researchProgress?.state === "failed";
+  // Phase 13B — backend memetakan hasil parsial (mis. DeepDive yang
+  // menghabiskan budget putaran sebelum semua subpertanyaan didukung)
+  // ke `state: "failed"` pada `research.progress`. Bila ada minimal satu
+  // langkah selesai, tampilkan sebagai parsial agar user tahu sebagian
+  // hasil tetap tersedia dan hanya sebagian yang berhenti.
+  const isPartial =
+    researchProgress?.state === "failed" &&
+    (researchProgress.steps ?? []).some((s) => s.state === "done");
+  const isFailed = researchProgress?.state === "failed" && !isPartial;
   const isCancelled = researchProgress?.state === "cancelled";
 
   // Drop the panel when the terminal state carries no actionable detail:
@@ -65,6 +73,8 @@ export function UnifiedProgressPanel({
   }
 
   const getHeaderText = () => {
+    if (isPartial)
+      return t("chat.progress.partial", "Sebagian selesai (parsial)");
     if (isFailed)
       return t("chat.progress.failed", "Proses gagal atau terhenti");
     if (isCancelled) return t("chat.progress.cancelled", "Dibatalkan");
@@ -90,6 +100,8 @@ export function UnifiedProgressPanel({
         <div className="flex items-center gap-2.5 min-w-0">
           {isFailed ? (
             <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+          ) : isPartial ? (
+            <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
           ) : isCancelled ? (
             <Circle className="w-4 h-4 text-muted shrink-0" />
           ) : isDone ? (
@@ -100,7 +112,13 @@ export function UnifiedProgressPanel({
           <span
             className={cn(
               "font-medium truncate",
-              isFailed ? "text-red-500" : isDone ? "text-muted" : "text-ink",
+              isFailed
+                ? "text-red-500"
+                : isPartial
+                  ? "text-amber-600 dark:text-amber-400"
+                  : isDone
+                    ? "text-muted"
+                    : "text-ink",
             )}>
             {getHeaderText()}
           </span>

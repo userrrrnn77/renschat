@@ -75,7 +75,9 @@ export function PersonalityDialog() {
   return (
     <Modal
       open={personalityOpen}
-      onClose={() => !saving && setPersonalityOpen(false)}>
+      onClose={() => !saving && setPersonalityOpen(false)}
+      panelMaxWidth="28rem"
+      className="p-6">
       <div className="flex flex-col gap-4">
         <div>
           <h2 className="text-lg font-semibold text-ink">

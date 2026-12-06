@@ -7,21 +7,44 @@ export interface DeepResearchToggleProps {
   onChange: (checked: boolean) => void;
   disabled?: boolean;
   locale?: "id" | "en";
+  /**
+   * Phase 13B — varian toggle. `search` (default) untuk DeepSearch
+   * cepat; `dive` untuk DeepDive (subpertanyaan + susulan berbatas).
+   * Backend memilih DeepDive hanya bila `deepDive: true` dan
+   * `DEEP_DIVE_ENABLED`; jika tidak, `deepDive` diabaikan atau jatuh
+   * ke quick search (lihat `runTurn`).
+   */
+  kind?: "search" | "dive";
 }
 
 export function DeepResearchToggle({
-  label = "DeepSearch",
+  label,
   description,
   checked,
   onChange,
   disabled = false,
   locale = "id",
+  kind = "search",
 }: DeepResearchToggleProps) {
   const id = useId();
-  const hint = description ?? (
-    locale === "en"
-      ? "Search the web and read sources before answering."
-      : "Cari di web dan baca sumber sebelum menjawab.");
+  const defaults =
+    kind === "dive"
+      ? {
+          label: "DeepDive",
+          hint:
+            locale === "en"
+              ? "Split the question into sub-questions and run follow-up searches only when gaps remain (budgeted)."
+              : "Pecah pertanyaan jadi subpertanyaan dan jalankan pencarian susulan hanya bila ada kekosongan (dengan budget).",
+        }
+      : {
+          label: "DeepSearch",
+          hint:
+            locale === "en"
+              ? "Search the web and read sources before answering."
+              : "Cari di web dan baca sumber sebelum menjawab.",
+        };
+  const finalLabel = label ?? defaults.label;
+  const hint = description ?? defaults.hint;
 
   return (
     <div className="inline-flex items-center gap-2">
@@ -49,7 +72,7 @@ export function DeepResearchToggle({
             checked ? "bg-blue-600 dark:bg-blue-300" : "bg-neutral-400",
           ].join(" ")}
         />
-        <span>{label}</span>
+        <span>{finalLabel}</span>
       </button>
       <span id={`${id}-hint`} className="sr-only">
         {hint}

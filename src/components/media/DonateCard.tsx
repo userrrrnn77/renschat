@@ -8,7 +8,11 @@ export function DonateCard() {
   const setOpen = useMediaStore((s) => s.setDonateOpen);
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)}>
+    <Modal
+      open={open}
+      onClose={() => setOpen(false)}
+      panelMaxWidth="28rem"
+      className="p-6">
       <div className="space-y-4">
         <h2 className="font-serif text-xl text-ink">
           {t("donation.donateOptional")}

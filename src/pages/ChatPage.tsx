@@ -10,7 +10,6 @@ import { EmptyState, StarterPrompts } from "../components/chat/EmptyState";
 import { useFileDrop } from "../hooks/useFileDrop";
 import { useComposerStore } from "../store/composerStore";
 import { DropOverlay } from "../components/composer/DropOverlay";
-import { api } from "../lib/api";
 import { useSeo } from "../lib/seo";
 
 export function ChatPage() {
@@ -22,11 +21,9 @@ export function ChatPage() {
       closePreview();
     };
   }, [id, closePreview]);
-  const navigate = useNavigate();
   const { t } = useTranslation();
 
   const open = useChatStore((s) => s.open);
-  const upsert = useSessionsStore((s) => s.upsert);
   const stopPollTitle = useSessionsStore((s) => s.stopPollTitle);
   const addFiles = useComposerStore((s) => s.addFiles);
 
@@ -52,21 +49,11 @@ export function ChatPage() {
     };
   }, [id, open, stopPollTitle]);
 
-  const handleFiles = async (files: File[]) => {
-    let targetId = id;
-
-    if (!targetId) {
-      try {
-        const newSession = await api.sessions.create();
-        upsert(newSession);
-        navigate(`/chat/${newSession.id}`, { replace: true });
-        targetId = newSession.id;
-      } catch {
-        return;
-      }
-    }
-
-    if (targetId) addFiles(targetId, files, targetId);
+  // Drop/pick tidak pernah membuat sesi, presign, upsert, atau navigasi.
+  // Pada /chat (draft baru), file hanya disimpan ke IndexedDB dan menunggu
+  // Kirim. Pada sesi lama, upload jalan langsung karena sessionId sudah ada.
+  const handleFiles = (files: File[]) => {
+    addFiles(sessionId, files, id ?? null);
   };
 
   const isDragging = useFileDrop(handleFiles);

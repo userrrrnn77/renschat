@@ -59,7 +59,11 @@ export function ClaimDonationDialog({
   };
 
   return (
-    <Modal open={open} onClose={busy ? () => {} : onClose}>
+    <Modal
+      open={open}
+      onClose={busy ? () => {} : onClose}
+      panelMaxWidth="28rem"
+      className="p-6">
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <div>
           <h2 className="text-lg font-semibold text-ink">

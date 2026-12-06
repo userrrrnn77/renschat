@@ -1,7 +1,23 @@
+export type WebSourceStatus = "read" | "found" | "failed" | "cancelled";
+
 export interface NormalizedWebSource {
   id: string;
   title: string;
   url: string;
+  /** Phase 10A — URL asal sebelum redirect (opsional). */
+  originalUrl?: string;
+  /** Phase 10A — status baca; undefined = pesan lama (dianggap "read"). */
+  status?: WebSourceStatus;
+  /** Phase 10A — nama provider pencarian (opsional). */
+  provider?: string;
+}
+
+export function webSourceStatus(source: NormalizedWebSource): WebSourceStatus {
+  return source.status ?? "read";
+}
+
+export function isCitableSource(source: NormalizedWebSource): boolean {
+  return webSourceStatus(source) === "read";
 }
 
 export function isPublicHttpUrl(raw: string): boolean {
@@ -37,7 +53,11 @@ export function normalizeWebSources(
 ): NormalizedWebSource[] | undefined {
   if (!Array.isArray(raw)) return undefined;
 
-  const seenUrls = new Set<string>();
+  // ID stabil w1..wN. Jangan dedupe berdasarkan URL: dua ID dapat menunjuk
+  // dokumen yang sama setelah redirect, dan keduanya harus tetap resolve
+  // untuk sitasi [w1] / [w2]. Dedupe untuk tampilan dilakukan di
+  // WebSourcesList berdasarkan URL final.
+  const seenIds = new Set<string>();
   const out: NormalizedWebSource[] = [];
 
   for (const item of raw) {
@@ -46,10 +66,34 @@ export function normalizeWebSources(
     const id = typeof rec.id === "string" ? rec.id.trim() : "";
     const title = typeof rec.title === "string" ? rec.title : "";
     const url = typeof rec.url === "string" ? rec.url.trim() : "";
+    const originalUrl =
+      typeof rec.originalUrl === "string" ? rec.originalUrl.trim() : "";
+    const rawStatus = typeof rec.status === "string" ? rec.status : "";
+    const provider =
+      typeof rec.provider === "string" ? rec.provider.trim() : "";
 
-    if (!/^w[1-9]\d*$/.test(id) || out.some(source => source.id === id) || !isPublicHttpUrl(url) || seenUrls.has(url)) continue;
-    seenUrls.add(url);
-    out.push({ id, title, url });
+    if (!/^w[1-9]\d*$/.test(id) || seenIds.has(id)) continue;
+    if (!isPublicHttpUrl(url)) continue;
+    seenIds.add(id);
+
+    const status: WebSourceStatus | undefined =
+      rawStatus === "read" ||
+      rawStatus === "found" ||
+      rawStatus === "failed" ||
+      rawStatus === "cancelled"
+        ? rawStatus
+        : undefined;
+
+    out.push({
+      id,
+      title,
+      url,
+      ...(originalUrl && isPublicHttpUrl(originalUrl)
+        ? { originalUrl }
+        : {}),
+      ...(status ? { status } : {}),
+      ...(provider ? { provider } : {}),
+    });
   }
 
   return out.length > 0 ? out : undefined;
@@ -73,7 +117,14 @@ interface MarkdownNode {
 
 // Transform prose nodes only. Code spans, code fences and existing links stay intact.
 export function citationPlugin(sources: NormalizedWebSource[]) {
-  const byId = new Map(sources.map(source => [source.id, source]));
+  // Hanya sumber "read" yang boleh dijadikan tautan. Sumber "failed"/
+  // "cancelled"/"found" tetap tampil di daftar, tetapi sitasi [wN] untuk
+  // mereka tidak akan diubah menjadi link.
+  const byId = new Map(
+    sources
+      .filter((source) => isCitableSource(source))
+      .map((source) => [source.id, source]),
+  );
   function visit(node: MarkdownNode): void {
     if (!node.children || ["link", "linkReference", "code", "inlineCode"].includes(node.type)) return;
     node.children = node.children.flatMap(child => {

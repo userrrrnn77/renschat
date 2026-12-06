@@ -19,6 +19,12 @@ import { useSessionsStore } from "./sessionsStore";
 import { useComposerStore } from "./composerStore";
 import { decodeUserTurn } from "../lib/userTurn";
 import {
+  RECOVERY_BUDGET_MS,
+  RECOVERY_INITIAL_MS,
+  RECOVERY_MAX_NOT_FOUND,
+  nextRecoveryDelayMs,
+} from "../lib/recoveryBackoff";
+import {
   cancelResearchProgress,
   mergeResearchProgress,
   isResearchProgress,
@@ -59,6 +65,39 @@ export interface EditingMessage {
   text: string;
 }
 
+/**
+ * Opsional. Caller lama tetap kompatibel — tanpa opts, perilaku identik.
+ *
+ * - `requestId`: id stabil untuk retry idempoten. Bila dihilangkan,
+ *   store membuat UUID sendiri.
+ * - `onUserPersisted`: dipanggil tepat sekali ketika server benar-benar
+ *   menyimpan user message (live `message.start` atau pair recovery yang
+ *   memuat `userMessageId` receipt). TIDAK dipicu oleh HTTP 202, oleh
+ *   `renameMessage` optimistis, oleh selesainya `await send`, atau oleh
+ *   sekadar adanya assistant id.
+ */
+export interface SendCommitOptions {
+  requestId?: string;
+  onUserPersisted?: (info: {
+    requestId: string;
+    userMessageId: string;
+  }) => void;
+  /**
+   * Phase 13B — aktifkan DeepDive untuk turn ini. Bila `true`, backend
+   * memecah pertanyaan menjadi subpertanyaan dan menjalankan pencarian
+   * susulan berbatas (bila `DEEP_DIVE_ENABLED`). Bila `false`/undefined,
+   * perilaku sama seperti sebelumnya (quick search bila `deepResearch`).
+   */
+  deepDive?: boolean;
+}
+
+export interface OpenOptions {
+  onUserPersisted?: (info: {
+    requestId: string;
+    userMessageId: string;
+  }) => void;
+}
+
 interface ChatState {
   bySession: Record<
     string,
@@ -77,7 +116,7 @@ interface ChatState {
   >;
   controllers: Record<string, AbortController>;
   editingBySession: Record<string, EditingMessage | undefined>;
-  open: (id: string) => Promise<void>;
+  open: (id: string, opts?: OpenOptions) => Promise<void>;
   loadOlder: (id: string) => Promise<void>;
   send: (
     id: string,
@@ -93,12 +132,14 @@ interface ChatState {
     editOfMessageId?: string,
     deepResearch?: boolean,
     deepThink?: boolean,
+    opts?: SendCommitOptions,
   ) => Promise<void>;
   regenerate: (
     id: string,
     messageId: string,
     deepResearch?: boolean,
     deepThink?: boolean,
+    deepDive?: boolean,
   ) => Promise<void>;
   stop: (id: string) => void;
   respond: (
@@ -140,6 +181,10 @@ function mapServerMessage(m: ServerMessage): ChatMessage {
 
 type Ticket = { request: string; user: string; assistant: string };
 const tickets = new Map<string, Ticket>();
+// Kunci `${sessionId}:${requestId}` yang user message-nya sudah teramati
+// persisten (live message.start atau pair recovery). Mencegah callback
+// ganda antara live stream dan recovery, termasuk pada retry idempoten.
+const committedTurns = new Set<string>();
 const storageKey = (id: string) => "renschat.turn." + id;
 function ticket(id: string): Ticket | undefined {
   if (tickets.has(id)) return tickets.get(id);
@@ -152,8 +197,14 @@ function ticket(id: string): Ticket | undefined {
   }
 }
 function remember(id: string, value?: Ticket) {
-  if (value) tickets.set(id, value);
-  else tickets.delete(id);
+  const prev = tickets.get(id);
+  if (prev) committedTurns.delete(`${id}:${prev.request}`);
+  if (value) {
+    tickets.set(id, value);
+    committedTurns.delete(`${id}:${value.request}`);
+  } else {
+    tickets.delete(id);
+  }
   try {
     if (value) sessionStorage.setItem(storageKey(id), JSON.stringify(value));
     else sessionStorage.removeItem(storageKey(id));
@@ -178,10 +229,47 @@ async function recover(
   id: string,
   item: Ticket,
   ac: AbortController,
+  onUserPersisted?: (info: {
+    requestId: string;
+    userMessageId: string;
+  }) => void,
 ) {
-  const pause = () => new Promise((resolve) => setTimeout(resolve, 1500));
+  const startedAt = Date.now();
+  let delayMs = RECOVERY_INITIAL_MS;
   let missing = 0;
+  const wait = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+      if (ac.signal.aborted) return resolve();
+      let done = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      function finish(): void {
+        if (done) return;
+        done = true;
+        if (timer !== null) clearTimeout(timer);
+        ac.signal.removeEventListener("abort", finish);
+        resolve();
+      }
+      timer = setTimeout(finish, ms);
+      ac.signal.addEventListener("abort", finish, { once: true });
+    });
+  const markUnknown = (): void => {
+    remember(id);
+    set((s) =>
+      updateAssistantMessage(s, id, item.assistant, {
+        status: "error",
+        error: {
+          code: "DISCONNECTED",
+          message: "Status jawaban tidak tersedia.",
+        },
+      }),
+    );
+    useToastStore.getState().push("error", "Status jawaban tidak tersedia.");
+  };
   while (!ac.signal.aborted && get().controllers[id] === ac) {
+    if (Date.now() - startedAt > RECOVERY_BUDGET_MS) {
+      markUnknown();
+      return;
+    }
     try {
       const run = await fetchApi<Snapshot>(
         `/sessions/${id}/turns/${item.request}`,
@@ -190,7 +278,14 @@ async function recover(
       const terminal = ["done", "error", "aborted", "interrupted"].includes(
         run.state,
       );
-      const pair = terminal
+      // Pair wajib ketika terminal (untuk blok assistant final) ATAU
+      // selama commit belum teramati (untuk mendeteksi user message
+      // yang sudah persisten). Setelah commit, polling pair di-skip
+      // sampai terminal agar tetap terbatas.
+      const key = `${id}:${item.request}`;
+      const alreadyCommitted = committedTurns.has(key);
+      const needPair = terminal || !alreadyCommitted;
+      const pair = needPair
         ? await fetchApi<{ messages: ServerMessage[] }>(
             `/sessions/${id}?pair=${run.userMessageId},${run.messageId}`,
             { signal: ac.signal },
@@ -198,6 +293,27 @@ async function recover(
         : null;
       if (ac.signal.aborted || get().controllers[id] !== ac) return;
       const history = pair?.messages.map(mapServerMessage) ?? [];
+      // HTTP 202 / renameMessage / selesainya await send / keberadaan
+      // assistant id bukan bukti commit. Hanya pair yang memuat
+      // userMessageId receipt yang membuktikan user message tersimpan.
+      if (pair && !alreadyCommitted) {
+        const serverUser = pair.messages.find(
+          (m) => m.role === "user" && m.id === run.userMessageId,
+        );
+        if (serverUser) {
+          committedTurns.add(key);
+          if (onUserPersisted) {
+            try {
+              onUserPersisted({
+                requestId: item.request,
+                userMessageId: serverUser.id,
+              });
+            } catch {
+              // error callback tidak boleh memutus recovery
+            }
+          }
+        }
+      }
       set((s) => {
         const session = s.bySession[id];
         if (!session) return {};
@@ -266,35 +382,40 @@ async function recover(
       if (isResearchProgress(run.researchProgress, id, run.messageId)) {
         get().applyResearchProgress(id, run.researchProgress);
       }
+      delayMs = RECOVERY_INITIAL_MS;
+      missing = 0;
       if (terminal) {
         remember(id);
         return;
       }
     } catch (err) {
       if (ac.signal.aborted) return;
-      if (
-        err instanceof ApiError &&
-        (err.status === 401 ||
-          err.status === 403 ||
-          (err.status === 404 && ++missing >= 4))
-      ) {
-        remember(id);
-        set((s) =>
-          updateAssistantMessage(s, id, item.assistant, {
-            status: "error",
-            error: {
-              code: "DISCONNECTED",
-              message: "Status jawaban tidak tersedia.",
-            },
-          }),
-        );
-        useToastStore
-          .getState()
-          .push("error", "Status jawaban tidak tersedia.");
+
+      const status = err instanceof ApiError ? err.status : null;
+
+      // Auth — cannot recover, definitive unknown state.
+      if (status === 401 || status === 403) {
+        markUnknown();
         return;
       }
+
+      // Turn 404 — bounded retries (may be replication lag). Then give up.
+      if (status === 404) {
+        if (++missing >= RECOVERY_MAX_NOT_FOUND) {
+          markUnknown();
+          return;
+        }
+        delayMs = nextRecoveryDelayMs(delayMs);
+      } else if (status !== null && status < 500) {
+        // Non-retryable 4xx (400/409/422/...). Stop polling.
+        markUnknown();
+        return;
+      } else {
+        // 5xx or network — exponential backoff within TOTAL_BUDGET_MS.
+        delayMs = nextRecoveryDelayMs(delayMs);
+      }
     }
-    await pause();
+    await wait(delayMs);
   }
 }
 
@@ -431,7 +552,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   controllers: {},
   editingBySession: {},
 
-  open: async (id) => {
+  open: async (id, opts) => {
     if (get().bySession[id]?.loaded) return;
 
     set((s) => ({
@@ -456,6 +577,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
         nextCursor: string | null;
       }>(`/sessions/${id}?limit=50`);
       const mappedMessages: ChatMessage[] = data.messages.map(mapServerMessage);
+      const current = get().bySession[id];
+      if (current?.streaming || (current?.messages.length ?? 0) > 0) {
+        set((s) => ({
+          bySession: {
+            ...s.bySession,
+            [id]: { ...s.bySession[id], loading: false },
+          },
+        }));
+        return;
+      }
 
       set((s) => ({
         bySession: {
@@ -477,7 +608,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const ac = new AbortController();
         set((s) => ({ controllers: { ...s.controllers, [id]: ac } }));
         try {
-          await recover(set, get, id, pending, ac);
+          await recover(set, get, id, pending, ac, opts?.onUserPersisted);
         } finally {
           if (get().controllers[id] === ac) finalizeStream(set, id);
         }
@@ -557,6 +688,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     editOfMessageId,
     deepResearch,
     deepThink,
+    opts,
   ) => {
     if (get().controllers[sessionId]) return;
     const ac = new AbortController();
@@ -608,6 +740,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
               loaded: true,
               loading: false,
             }),
+            loaded: true,
+            loading: false,
             ...(!editOfMessageId && { lastSendId: tempUserId }),
             streaming: true,
             phase: null,
@@ -619,7 +753,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       };
     });
 
-    const requestId = editOfMessageId ? undefined : crypto.randomUUID();
+    const requestId = editOfMessageId
+      ? undefined
+      : (opts?.requestId ?? crypto.randomUUID());
     const pending = requestId
       ? { request: requestId, user: tempUserId, assistant: tempAssistantId }
       : undefined;
@@ -634,6 +770,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         detachable: Boolean(requestId),
         ...(deepResearch !== undefined ? { deepResearch } : {}),
         ...(deepThink !== undefined ? { deepThink } : {}),
+        ...(opts?.deepDive !== undefined ? { deepDive: opts.deepDive } : {}),
       });
 
       const deliver = async (): Promise<boolean> => {
@@ -685,6 +822,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
           assistantIdRef,
           res.body,
           editOfMessageId ?? tempUserId,
+          requestId,
+          opts?.onUserPersisted,
         );
         return false;
       };
@@ -719,7 +858,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           remember(sessionId);
           if (last.status === "done")
             useSessionsStore.getState().pollTitle(sessionId);
-        } else await recover(set, get, sessionId, pending, ac);
+        } else await recover(set, get, sessionId, pending, ac, opts?.onUserPersisted);
         return;
       }
       if (handled) return;
@@ -742,7 +881,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
     } catch (err: unknown) {
       if (pending && !ac.signal.aborted) {
-        await recover(set, get, sessionId, pending, ac);
+        await recover(set, get, sessionId, pending, ac, opts?.onUserPersisted);
         return;
       }
       if (err instanceof Error && err.name === "AbortError") {
@@ -775,7 +914,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  regenerate: async (sessionId, messageId, deepResearch, deepThink) => {
+  regenerate: async (
+    sessionId,
+    messageId,
+    deepResearch,
+    deepThink,
+    deepDive,
+  ) => {
     if (get().controllers[sessionId] || messageId.startsWith("tmp-")) return;
     const previous = get().bySession[sessionId]?.messages.at(-1);
     if (!previous || previous.id !== messageId || previous.role !== "assistant")
@@ -835,6 +980,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           body: JSON.stringify({
             ...(deepResearch !== undefined ? { deepResearch } : {}),
             ...(deepThink !== undefined ? { deepThink } : {}),
+            ...(deepDive !== undefined ? { deepDive } : {}),
           }),
           signal: ac.signal,
         },
@@ -1109,6 +1255,11 @@ async function consumeStream(
   assistantIdRef: { current: string },
   body: ReadableStream<Uint8Array>,
   localUserId?: string,
+  requestId?: string,
+  onUserPersisted?: (info: {
+    requestId: string;
+    userMessageId: string;
+  }) => void,
 ): Promise<void> {
   let autoOpened = false;
   let sawFirstDelta = false;
@@ -1208,6 +1359,25 @@ async function consumeStream(
           renameMessage(s, sessionId, assistantIdRef.current, messageId),
         );
         assistantIdRef.current = messageId;
+
+        // Sinyal commit live: setelah rekonsiliasi ID, userMessageId
+        // yang valid membuktikan server sudah menyimpan user message.
+        // 202 / await send / keberadaan assistant id bukan bukti.
+        if (
+          requestId &&
+          onUserPersisted &&
+          typeof userMessageId === "string"
+        ) {
+          const key = `${sessionId}:${requestId}`;
+          if (!committedTurns.has(key)) {
+            committedTurns.add(key);
+            try {
+              onUserPersisted({ requestId, userMessageId });
+            } catch {
+              // error callback tidak boleh memutus stream
+            }
+          }
+        }
         continue;
       }
 
@@ -1517,11 +1687,9 @@ function handleEvent(
                       status: payload.status,
                       usage: payload.usage,
                       webSources:
-                        payload.status !== "done"
-                          ? undefined
-                          : payload.webSources === undefined
-                            ? m.webSources
-                            : normalizeWebSources(payload.webSources),
+                        payload.webSources === undefined
+                          ? m.webSources
+                          : normalizeWebSources(payload.webSources),
                       ...(payload.truncated === true
                         ? { truncated: true }
                         : {}),

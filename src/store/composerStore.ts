@@ -68,12 +68,17 @@ interface ComposerState {
   addFiles: (
     key: string,
     files: File[],
-    sessionId: string,
+    sessionId: string | null,
   ) => AttachmentUpload[];
+  flushPendingUploads: (key: string, sessionId: string) => void;
   addPastedText: (key: string, text: string) => void;
   removeAttachment: (key: string, localId: string) => void;
   removePastedText: (key: string, localId: string) => void;
-  retryAttachment: (key: string, localId: string, sessionId: string) => void;
+  retryAttachment: (
+    key: string,
+    localId: string,
+    sessionId: string | null,
+  ) => void;
   moveDraft: (fromKey: string, toKey: string) => void;
   clear: (key: string, opts?: { keepServerFiles?: boolean }) => void;
   reset: () => void;
@@ -208,9 +213,13 @@ export const useComposerStore = create<ComposerState>((set, get) => {
 
   function startUpload(
     key: string,
-    sessionId: string,
+    sessionId: string | null,
     upload: AttachmentUpload,
   ): void {
+    // Tanpa sessionId transport, draft tetap lokal: simpan Blob/metadata,
+    // jangan presign. File akan diunggah saat commit-prep lewat
+    // `flushPendingUploads(key, sessionId)`.
+    if (!sessionId) return;
     const ac = new AbortController();
     set((s) => ({
       uploadControllers: { ...s.uploadControllers, [upload.localId]: ac },
@@ -262,6 +271,7 @@ export const useComposerStore = create<ComposerState>((set, get) => {
         }));
         persistCurrent();
       },
+      key,
     )
       .then((ref) => {
         set((s) => ({
@@ -379,6 +389,7 @@ export const useComposerStore = create<ComposerState>((set, get) => {
           blob && pa.mime.startsWith("image/")
             ? URL.createObjectURL(blob)
             : undefined;
+        const localDraftFile = key === "new" && !pa.fileId;
         attachments.push({
           localId: pa.localId,
           fileId: pa.fileId,
@@ -386,8 +397,10 @@ export const useComposerStore = create<ComposerState>((set, get) => {
           mime: pa.mime,
           size: pa.size,
           progress: pa.progress,
-          state: pa.state,
-          ...(pa.error !== undefined ? { error: pa.error } : {}),
+          state: localDraftFile ? (blob ? "queued" : "failed") : pa.state,
+          error: localDraftFile
+            ? (blob ? undefined : i18n.t("upload.error.localMissing"))
+            : pa.error,
           ...(pa.indexStatus !== undefined
             ? { indexStatus: pa.indexStatus }
             : {}),
@@ -429,7 +442,11 @@ export const useComposerStore = create<ComposerState>((set, get) => {
         return { drafts: { ...s.drafts, [key]: merged } };
       });
 
-      const ids = new Set(attachments.map(a => a.localId));
+      const ids = new Set(
+        attachments
+          .filter((a) => key !== "new" || a.fileId)
+          .map((a) => a.localId),
+      );
       if (ids.size) pendingChecks.set(key, ids);
     }
 
@@ -586,6 +603,7 @@ export const useComposerStore = create<ComposerState>((set, get) => {
     },
 
     open: (key) => {
+      // `key` di sini adalah key UI/poll, terpisah dari sessionId transport.
       const view = openDraft(key);
       activeView = view;
       const userId = get().userId;
@@ -724,6 +742,17 @@ export const useComposerStore = create<ComposerState>((set, get) => {
       });
 
       return newUploads;
+    },
+
+    flushPendingUploads: (key, sessionId) => {
+      const draft = get().drafts[key];
+      if (!draft) return;
+      const queued = draft.attachments.filter(
+        (a) => a.state === "queued" && a.fileId === null,
+      );
+      for (const upload of queued) {
+        startUpload(key, sessionId, upload);
+      }
     },
 
     addPastedText: (key, text) => {
@@ -978,6 +1007,9 @@ export const useComposerStore = create<ComposerState>((set, get) => {
     },
 
     moveDraft: (fromKey, toKey) => {
+      // Catatan: JANGAN panggil moveDraft untuk draft baru sebelum commit.
+      // Draft baru tetap tinggal di key "new" hingga `onUserPersisted`
+      // memicu upsert + navigate + clear.
       if (fromKey === toKey) return;
       const userId = get().userId;
       set((s) => {
