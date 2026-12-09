@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Brain, Globe } from "lucide-react";
 
 export interface DeepResearchToggleProps {
   label?: string;
@@ -15,6 +16,17 @@ export interface DeepResearchToggleProps {
    * ke quick search (lihat `runTurn`).
    */
   kind?: "search" | "dive";
+  /**
+   * Phase 2 — ikon lucide di sisi label. `globe` untuk DeepCombo,
+   * `brain` untuk DeepThink. Default `globe` (backward compatible).
+   */
+  icon?: "globe" | "brain";
+  /**
+   * Phase 2 — ID eksplisit untuk hint `sr-only`/`aria-describedby`.
+   * Disediakan agar tooltip ID stabil dan unik antar-instance
+   * (persyaratan Phase 2: tooltip ID "composer-deepcombo-hint").
+   */
+  tooltipId?: string;
 }
 
 export function DeepResearchToggle({
@@ -25,8 +37,12 @@ export function DeepResearchToggle({
   disabled = false,
   locale = "id",
   kind = "search",
+  icon = "globe",
+  tooltipId,
 }: DeepResearchToggleProps) {
   const id = useId();
+  const hintId = tooltipId ?? `${id}-hint`;
+  const Icon = icon === "brain" ? Brain : Globe;
   const defaults =
     kind === "dive"
       ? {
@@ -53,7 +69,7 @@ export function DeepResearchToggle({
         type="button"
         role="switch"
         aria-checked={checked}
-        aria-describedby={`${id}-hint`}
+        aria-describedby={hintId}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={[
@@ -65,16 +81,10 @@ export function DeepResearchToggle({
           disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
         ].join(" ")}
         title={hint}>
-        <span
-          aria-hidden="true"
-          className={[
-            "inline-block h-2.5 w-2.5 rounded-full",
-            checked ? "bg-blue-600 dark:bg-blue-300" : "bg-neutral-400",
-          ].join(" ")}
-        />
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{finalLabel}</span>
       </button>
-      <span id={`${id}-hint`} className="sr-only">
+      <span id={hintId} className="sr-only">
         {hint}
       </span>
     </div>

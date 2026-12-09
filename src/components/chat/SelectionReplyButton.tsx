@@ -42,6 +42,14 @@ export function SelectionReplyButton({ sessionId, containerRef }: Props) {
 
       const range = selection.getRangeAt(0);
       const start = elementFor(range.startContainer);
+      // Phase 2 — activity controls/labels are excluded from the quote
+      // target so keyboard/SR navigation on the accordion does not
+      // accidentally spawn a reply quote. Text answer selection outside
+      // `[data-no-quote]` still works unchanged.
+      if (start?.closest("[data-no-quote]")) {
+        setQuote(null);
+        return;
+      }
       const source = start?.closest<HTMLElement>("[data-reply-source]");
       const messageId = source?.dataset.replySource;
 

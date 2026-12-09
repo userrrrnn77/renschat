@@ -129,6 +129,7 @@
     "videoLoadError": "Gagal memuat video"
   },
   "chat": {
+    "checkingSafety": "Memeriksa keamanan permintaan…",
     "progress": {
       "failed": "Proses gagal atau terhenti",
       "cancelled": "Dibatalkan",
@@ -138,6 +139,17 @@
       "thinkingHeader": "Proses Berpikir",
       "thinkingDesc": "Menganalisis konteks dan menyusun strategi...",
       "preparing": "Menyiapkan pencarian..."
+    },
+    "activity": {
+      "thinkingRunning": "Berpikir…",
+      "thinkingDone": "Selesai berpikir",
+      "thinkingFailed": "Berpikir terhenti",
+      "thinkingStopped": "Berpikir dihentikan",
+      "toolDone": "Selesai",
+      "workedFor": "Dikerjakan selama {{duration}}",
+      "detailsLabel": "Detail aktivitas",
+      "expand": "Buka detail",
+      "collapse": "Tutup detail"
     },
     "turnReceived": "Permintaan sudah tercatat. Muat ulang percakapan untuk melihat hasil yang sudah tersimpan.",
     "commandNotExecuted": "Perintah yang diminta belum dijalankan. Coba kirim ulang.",
@@ -245,7 +257,8 @@
     "second": "{{count}} dtk"
   },
   "composer": {
-    "deepThinkHint": "Gunakan reasoning tinggi untuk jawaban ini. Bisa digabung dengan DeepSearch.",
+    "deepComboHint": "Cari di web dan telusuri sumber lebih dalam",
+    "deepThinkHint": "Gunakan reasoning tinggi untuk jawaban ini. Bisa digabung dengan DeepCombo.",
     "attachFile": "Lampirkan file",
     "chars": "{{count}} karakter",
     "chars_one": "",
@@ -310,6 +323,7 @@
     "rate": "Terlalu banyak permintaan. Coba lagi beberapa saat lagi.",
     "refused": "Permintaan ditolak oleh penyedia AI. Coba ubah permintaanmu.",
     "timeout": "Proses membutuhkan waktu lebih lama dari biasanya. Coba lagi.",
+    "safetyTimeout": "Verifikasi keamanan memakan waktu terlalu lama. Silakan coba lagi.",
     "unknown": "Terjadi kesalahan saat memproses permintaan.",
     "media": "Pembuatan media sedang tidak tersedia.",
     "upload": "Upload gagal. Periksa file lalu coba lagi.",

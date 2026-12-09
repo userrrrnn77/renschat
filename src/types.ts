@@ -1,5 +1,6 @@
 import type { NormalizedWebSource } from "./lib/webSources";
 import type { ResearchProgressEvent } from "./lib/researchProgress";
+import type { TurnActivity } from "./lib/turnActivity";
 // src/types.ts
 export type Cell = string | number | boolean | null;
 
@@ -178,7 +179,18 @@ export type Block =
   | CardBlock
   | ChoicesBlock;
 
-export type StreamPhase = "clarifying" | "retrieving" | "generating" | null;
+export type StreamPhase =
+  | "clarifying"
+  | "retrieving"
+  | "generating"
+  | "checking_safety"
+  | null;
+
+/**
+ * Phase 3 — penyebab `truncated` spesifik dari backend. Absen pada
+ * pesan lama (truncated=true tanpa sebab) diperlakukan sebagai netral.
+ */
+export type LimitReason = "tool_calls" | "output_tokens";
 
 export interface PendingClarification {
   questionId: string;
@@ -268,11 +280,15 @@ export interface ServerMessage {
   status: MessageStatus;
   truncated?: boolean;
   errorCode?: string;
+  /** Phase 3 — penyebab truncated spesifik bila diketahui. */
+  limitReason?: LimitReason;
   createdAt: string;
   attachmentIds?: string[];
   attachments?: AttachmentRef[];
   sources?: SourceRef[];
   webSources?: NormalizedWebSource[];
+  /** Phase 3 — opsional pada history/pair/snapshot. */
+  activity?: TurnActivity[];
 }
 
 export interface FileMeta {
@@ -314,7 +330,13 @@ export type StreamEvent =
     }
   | {
       event: "status";
-      data: { phase: "clarifying" | "retrieving" | "generating" };
+      data: {
+        phase:
+          | "clarifying"
+          | "retrieving"
+          | "generating"
+          | "checking_safety";
+      };
     }
   | {
       event: "clarification.needed";
@@ -335,6 +357,7 @@ export type StreamEvent =
   | { event: "sources"; data: { sources: SourceRef[] } }
   | { event: "thinking.delta"; data: { delta: string } }
   | { event: "thinking.end"; data: { durationMs: number } }
+  | { event: "activity.upsert"; data: TurnActivity }
   | { event: "block.start"; data: { index: number; block: Block } }
   | { event: "block.delta"; data: { index: number; delta: string } }
   | { event: "block.end"; data: { index: number; block: Block } }
@@ -356,6 +379,8 @@ export type StreamEvent =
         status: "done" | "aborted" | "error";
         usage: Usage | null;
         webSources?: NormalizedWebSource[];
+        /** Phase 3 — penyebab truncated spesifik bila diketahui. */
+        limitReason?: LimitReason;
       };
     };
 
@@ -378,6 +403,8 @@ export interface AttachmentRef {
 export interface ChatMessage {
   receiptOnly?: boolean;
   truncated?: boolean;
+  /** Phase 3 — penyebab truncated spesifik bila diketahui. */
+  limitReason?: LimitReason;
   id: string;
   role: "user" | "assistant";
   blocks: Block[];
@@ -388,10 +415,15 @@ export interface ChatMessage {
   /** Progres media generate terakhir pada pesan ini (event media.progress). */
   mediaProgress?: MediaProgress;
   error?: { code: string; message: string };
+  /** Phase 2 — structured error code retained for dedicated UI (SAFETY_TIMEOUT, …). */
+  errorCode?: string;
   usage?: Usage | null;
   sources?: SourceRef[];
   webSources?: NormalizedWebSource[];
   thinking?: { done: boolean; durationMs?: number };
+  /** Phase 3 — urutan publik aktivitas; server atau fallback legacy. */
+  activity?: TurnActivity[];
+  activitySource?: "server" | "legacy";
 }
 
 export interface DailyUsage {

@@ -1,5 +1,5 @@
 // src/components/chat/AssistantMessage.tsx
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useComposerStore } from "../../store/composerStore";
 import { useChatStore } from "../../store/chatStore";
 import { useMediaStore } from "../../store/mediaStore";
@@ -20,8 +20,33 @@ import { WebSourcesList } from "./WebSourcesList";
 import { RatingWidget } from "./RatingWidget";
 import { SkyvernJobCard } from "./SkyvernJobCard";
 import { useSkyvernStore } from "../../store/skyvernStore";
+import { ActivityGroup } from "./ActivityGroup";
+import { buildTurnRenderItems } from "../../lib/turnActivity";
+import {
+  extractFileCards,
+  findUnifiedFileActivity,
+  groupRenderItems,
+} from "../../lib/turnActivityView";
+import { resolveLimitReasonDisplay } from "../../lib/limitReasonLabel";
 
 const skyvernEnabled = import.meta.env.VITE_SKYVERN_ENABLED === "true";
+
+class ActivityGroupErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err: unknown) {
+    // eslint-disable-next-line no-console
+    console.error("[ActivityGroup] render error", err);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 export function AssistantMessage({
   message,
@@ -47,7 +72,7 @@ export function AssistantMessage({
   // agar body memenuhi kontrak BE 15A (`deepThink: true|false|undefined`).
   // Tanpa ini BE menerima `deepThink: undefined` dan jatuh ke default,
   // padahal user kemungkinan masih mengaktifkan DeepThink.
-  const globalDeepResearch = useComposerStore((s) => s.globalDeepResearch);
+  const globalResearchMode = useComposerStore((s) => s.globalResearchMode);
   const globalDeepThink = useComposerStore((s) => s.globalDeepThink);
 
   // Phase 18B — Skyvern workflow tracking. Selectors dibaca per-field
@@ -57,7 +82,7 @@ export function AssistantMessage({
     (s) => s.jobIdBySession[sessionId] ?? null,
   );
   const skyvernJob = useSkyvernStore((s) =>
-    skyvernJobId ? s.jobs[skyvernJobId] ?? null : null,
+    skyvernJobId ? (s.jobs[skyvernJobId] ?? null) : null,
   );
   const hydrateSkyvern = useSkyvernStore((s) => s.hydrate);
   const reloadSkyvern = useSkyvernStore((s) => s.reload);
@@ -107,8 +132,9 @@ export function AssistantMessage({
     void regenerate(
       sessionId,
       message.id,
-      globalDeepResearch,
+      globalResearchMode === "search",
       globalDeepThink,
+      globalResearchMode === "dive",
     );
   };
 
@@ -138,6 +164,15 @@ export function AssistantMessage({
     );
   }
 
+  // Phase 2 — SAFETY_TIMEOUT ditangani sebagai satu blok terpisah:
+  // pesan i18n tunggal + aksi "Coba lagi". Blok teks dari backend
+  // di-suppress di `buildTurnRenderItems` di bawah, dan banner generik
+  // di-skip agar tidak muncul dua kali untuk error yang sama.
+  const isSafetyTimeout =
+    message.status === "error" &&
+    (message.error?.code === "SAFETY_TIMEOUT" ||
+      message.errorCode === "SAFETY_TIMEOUT");
+
   const canRetryFromError =
     message.status === "error" &&
     !message.id.startsWith("tmp-") &&
@@ -157,15 +192,10 @@ export function AssistantMessage({
     <div className="flex flex-col gap-4 py-4 group">
       {isLast &&
         !pendingClarification &&
-        (session?.researchProgress?.runId === message.id ||
-          message.thinking) && (
+        session?.researchProgress?.runId === message.id && (
           <UnifiedProgressPanel
-            researchProgress={
-              session?.researchProgress?.runId === message.id
-                ? session.researchProgress
-                : null
-            }
-            thinking={message.thinking ?? null}
+            researchProgress={session.researchProgress}
+            thinking={null}
             isStreaming={isStreaming}
           />
         )}
@@ -186,20 +216,76 @@ export function AssistantMessage({
         />
       )}
 
+      {isStreaming &&
+        !pendingClarification &&
+        session?.phase === "checking_safety" &&
+        message.blocks.length === 0 && (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className="flex items-center gap-2 text-sm text-muted">
+            <Spinner className="w-4 h-4" />
+            <span>{t("chat.checkingSafety")}</span>
+          </div>
+        )}
+
       <div
         data-reply-source={message.id}
         className="flex min-w-0 flex-col gap-4">
-        {message.blocks.map((block, i) => (
-          <div key={i}>
-            <BlockRenderer
-              webSources={message.webSources}
-              block={block}
-              sessionId={sessionId}
-              isLast={isLast}
-              isStreaming={isStreaming}
-            />
-          </div>
-        ))}
+        {(() => {
+          const renderItems = buildTurnRenderItems({
+            blocks: isSafetyTimeout ? [] : message.blocks,
+            activity: message.activity,
+          });
+          const fileCards = extractFileCards(message.blocks);
+          const unified = findUnifiedFileActivity(renderItems, fileCards);
+          const viewItems = groupRenderItems(renderItems, message.id);
+          const seenFiles = new Set<string>();
+          return viewItems.map((item) => {
+            if (item.kind === "activity-group") {
+              return (
+                // Phase 3 — ActivityGroup adalah komponen yang dikembangkan
+                // terpisah; error hook di dalamnya (mis. early return sebelum
+                // hook terakhir saat `visible.length` berubah) tidak boleh
+                // menjatuhkan seluruh pesan. Boundary ini menangkapnya dan
+                // merender null alih-alih crash. Hapus setelah ActivityGroup
+                // diperbaiki (hook-order stabil).
+                <ActivityGroupErrorBoundary key={item.key}>
+                  <ActivityGroup
+                    groupKey={item.key}
+                    activities={item.activities}
+                    trustedIdentity={message.activitySource !== "legacy"}
+                    hiddenActivityIds={unified}
+                  />
+                </ActivityGroupErrorBoundary>
+              );
+            }
+            if (item.kind === "recovery") {
+              return (
+                <p key={item.key} role="status" className="text-xs text-muted">
+                  {item.message}
+                </p>
+              );
+            }
+            if (item.block.type === "file") {
+              const fileKey = `${item.block.fileId}:${item.block.version}`;
+              if (seenFiles.has(fileKey)) return null;
+              seenFiles.add(fileKey);
+            }
+            return (
+              <div key={item.key}>
+                <BlockRenderer
+                  webSources={message.webSources}
+                  block={item.block}
+                  sessionId={sessionId}
+                  isLast={isLast}
+                  isStreaming={isStreaming}
+                />
+              </div>
+            );
+          });
+        })()}
       </div>
 
       {!!message.webSources?.length && (
@@ -222,47 +308,77 @@ export function AssistantMessage({
         />
       )}
 
-      {localizedError && message.error?.code !== "OUTPUT_TRUNCATED" && (
+      {localizedError &&
+        message.error?.code !== "OUTPUT_TRUNCATED" &&
+        !isSafetyTimeout && (
+          <div className="text-sm text-danger bg-danger/10 border border-danger/20 p-3 rounded-lg">
+            <p className="whitespace-pre-wrap wrap-break-word">
+              {localizedError}
+            </p>
+            {message.id.startsWith("tmp-") && errKind === "network" && (
+              <p className="mt-1">{t("errors.checkHistory")}</p>
+            )}
+            {(errKind === "credits" || canRetryFromError) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {errKind === "credits" && (
+                  <button
+                    type="button"
+                    onClick={() => setDonateOpen(true)}
+                    className="px-3 py-1.5 rounded-md bg-accent text-accent-fg text-xs font-medium hover:bg-accent-hover transition-colors">
+                    {t("chat.openDonation")}
+                  </button>
+                )}
+                {canRetryFromError && (
+                  <button
+                    type="button"
+                    onClick={handleRegenerate}
+                    className="px-3 py-1.5 rounded-md bg-surface border border-line text-ink text-xs font-medium hover:bg-surface2 transition-colors flex items-center gap-1">
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    {t("chat.retry")}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+      {isSafetyTimeout && (
         <div className="text-sm text-danger bg-danger/10 border border-danger/20 p-3 rounded-lg">
           <p className="whitespace-pre-wrap wrap-break-word">
-            {localizedError}
+            {t("errors.safetyTimeout")}
           </p>
-          {message.id.startsWith("tmp-") && errKind === "network" && (
-            <p className="mt-1">{t("errors.checkHistory")}</p>
-          )}
-          {(errKind === "credits" || canRetryFromError) && (
+          {canRetryFromError && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              {errKind === "credits" && (
-                <button
-                  type="button"
-                  onClick={() => setDonateOpen(true)}
-                  className="px-3 py-1.5 rounded-md bg-accent text-accent-fg text-xs font-medium hover:bg-accent-hover transition-colors">
-                  {t("chat.openDonation")}
-                </button>
-              )}
-              {canRetryFromError && (
-                <button
-                  type="button"
-                  onClick={handleRegenerate}
-                  className="px-3 py-1.5 rounded-md bg-surface border border-line text-ink text-xs font-medium hover:bg-surface2 transition-colors flex items-center gap-1">
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  {t("chat.retry")}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleRegenerate}
+                className="px-3 py-1.5 rounded-md bg-surface border border-line text-ink text-xs font-medium hover:bg-surface2 transition-colors flex items-center gap-1">
+                <RotateCcw className="w-3.5 h-3.5" />
+                {t("chat.retry")}
+              </button>
             </div>
           )}
         </div>
       )}
 
-      {message.truncated === true && (
-        <p
-          role="status"
-          className="text-xs text-warning bg-warning/10 border border-warning/20 px-2 py-1 rounded-md self-start">
-          {t("chat.outputTruncated", {
-            defaultValue: "Output terpotong karena batas token.",
-          })}
-        </p>
-      )}
+      {(() => {
+        const limitDisplay = resolveLimitReasonDisplay(
+          message,
+          i18n.resolvedLanguage ?? i18n.language,
+        );
+        if (!limitDisplay) return null;
+        const toneClass =
+          limitDisplay.tone === "warning"
+            ? "text-warning bg-warning/10 border border-warning/20"
+            : "text-muted bg-surface2 border border-line";
+        return (
+          <p
+            role="status"
+            className={`text-xs px-2 py-1 rounded-md self-start ${toneClass}`}>
+            {limitDisplay.label}
+          </p>
+        );
+      })()}
 
       {!isStreaming && message.blocks.length > 0 && (
         <div className="renschat-actions mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted transition-opacity">

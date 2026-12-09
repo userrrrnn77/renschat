@@ -32,6 +32,21 @@ import {
   type ResearchProgressState,
 } from "../lib/researchProgress";
 
+interface StreamTelemetry {
+  sessionId: string;
+  eventCount: number;
+  timeToFirstEventMs: number | null;
+  timeToFirstDeltaMs: number | null;
+  terminalStatus: string | null;
+}
+
+function emitStreamTelemetry(t: StreamTelemetry): void {
+  // Safe: hanya timing, jumlah event, dan status terminal — tidak ada isi
+  // teks user maupun assistant. Debug-level agar console produksi bersih.
+  // eslint-disable-next-line no-console
+  console.debug("[sse.telemetry]", t);
+}
+
 async function readChatHttpError(
   res: Response,
 ): Promise<{ code: string; message: string }> {
@@ -63,6 +78,7 @@ async function readChatHttpError(
 export interface EditingMessage {
   messageId: string;
   text: string;
+  attachments?: import("../types").AttachmentRef[];
 }
 
 /**
@@ -82,6 +98,15 @@ export interface SendCommitOptions {
     requestId: string;
     userMessageId: string;
   }) => void;
+  /**
+   * Phase 2 — dipanggil tepat sekali ketika server benar-benar menerima
+   * turn (live `message.start` atau pair recovery yang memuat
+   * `userMessageId`). Berlaku untuk send biasa DAN edit: edit tidak punya
+   * `requestId`, dan keberadaan ID user lama saja bukan bukti commit,
+   * jadi `message.start` (yang hanya dikirim setelah user message
+   * dipersistenkan) adalah sinyal commit untuk edit.
+   */
+  onCommitted?: () => void;
   /**
    * Phase 13B — aktifkan DeepDive untuk turn ini. Bila `true`, backend
    * memecah pertanyaan menjadi subpertanyaan dan menjalankan pencarian
@@ -151,8 +176,14 @@ interface ChatState {
     sessionId: string,
     payload: ResearchProgressEvent,
   ) => void;
-  startEdit: (sessionId: string, messageId: string, text: string) => void;
+  startEdit: (
+    sessionId: string,
+    messageId: string,
+    text: string,
+    attachments?: import("../types").AttachmentRef[],
+  ) => void;
   cancelEdit: (sessionId: string) => void;
+  completeEdit: (sessionId: string) => void;
   reset: () => void;
 }
 
@@ -160,7 +191,18 @@ type SetChatState = (
   partial: Partial<ChatState> | ((s: ChatState) => Partial<ChatState>),
 ) => void;
 
-function mapServerMessage(m: ServerMessage): ChatMessage {
+import {
+  closeRunningActivities,
+  endLegacyThinking,
+  endLegacyTool,
+  isTurnActivity,
+  mergeActivityUpdate,
+  startLegacyThinking,
+  startLegacyTool,
+  type TurnActivity,
+} from "../lib/turnActivity";
+
+export function mapServerMessage(m: ServerMessage): ChatMessage {
   const webSources = normalizeWebSources(m.webSources);
 
   return {
@@ -175,7 +217,11 @@ function mapServerMessage(m: ServerMessage): ChatMessage {
     createdAt: m.createdAt,
     ...(m.sources !== undefined ? { sources: m.sources } : {}),
     ...(webSources !== undefined ? { webSources } : {}),
+    ...(m.activity !== undefined
+      ? { activity: m.activity, activitySource: "server" as const }
+      : {}),
     ...(m.truncated ? { truncated: true } : {}),
+    ...(m.limitReason ? { limitReason: m.limitReason } : {}),
   };
 }
 
@@ -216,7 +262,9 @@ type Snapshot = {
   researchProgress?: unknown;
   state: string;
   messageId: string;
+  assistantId?: string;
   userMessageId: string;
+  activity?: TurnActivity[];
   question:
     | (Omit<PendingClarification, "timeoutMs" | "receivedAt"> & {
         expiresAt: string;
@@ -233,6 +281,7 @@ async function recover(
     requestId: string;
     userMessageId: string;
   }) => void,
+  onCommitted?: () => void,
 ) {
   const startedAt = Date.now();
   let delayMs = RECOVERY_INITIAL_MS;
@@ -302,6 +351,13 @@ async function recover(
         );
         if (serverUser) {
           committedTurns.add(key);
+          if (onCommitted) {
+            try {
+              onCommitted();
+            } catch {
+              // error callback tidak boleh memutus recovery
+            }
+          }
           if (onUserPersisted) {
             try {
               onUserPersisted({
@@ -334,23 +390,80 @@ async function recover(
         );
         const user = history.find((m) => m.role === "user") ?? oldUser;
         if (user) messages.push({ ...user, id: run.userMessageId });
-        const assistant: ChatMessage = history.find(
+
+        const historyAssistant = history.find(
           (m) => m.role === "assistant",
-        ) ?? {
-          ...oldAssistant,
-          id: run.messageId,
-          role: "assistant",
-          blocks: oldAssistant?.blocks ?? [],
-          createdAt: oldAssistant?.createdAt ?? new Date().toISOString(),
-          status: terminal
-            ? run.state === "aborted"
+        );
+        const terminalStatus: ChatMessage["status"] =
+          run.state === "done"
+            ? "done"
+            : run.state === "aborted" || run.state === "interrupted"
               ? "aborted"
-              : "error"
-            : "streaming",
-          ...(terminal && run.state !== "aborted"
-            ? { error: { code: "DISCONNECTED", message: "Jawaban terputus." } }
-            : {}),
-        };
+              : "error";
+
+        // Snapshot kosong/legacy tidak menghapus teks atau activity live
+        // yang sudah diketahui. Pair/run non-kosong tetap kanonik.
+        const knownActivity =
+          historyAssistant?.activity?.length
+            ? historyAssistant.activity
+            : run.activity?.length
+              ? run.activity
+              : oldAssistant?.activity;
+        const activityForAssistant =
+          knownActivity !== undefined
+            ? terminal
+              ? closeRunningActivities(
+                  knownActivity,
+                  terminalStatus === "aborted"
+                    ? "stopped"
+                    : terminalStatus === "done"
+                      ? "done"
+                      : "failed",
+                )
+              : knownActivity
+            : undefined;
+        const blocksForAssistant = historyAssistant?.blocks?.length
+          ? historyAssistant.blocks
+          : oldAssistant?.blocks ?? [];
+
+        const assistant: ChatMessage = historyAssistant
+          ? {
+              ...historyAssistant,
+              id: run.messageId,
+              blocks: blocksForAssistant,
+              ...(activityForAssistant !== undefined
+                ? { activity: activityForAssistant, activitySource: "server" as const }
+                : {}),
+              status: terminal
+                ? historyAssistant.status !== "streaming"
+                  ? historyAssistant.status
+                  : terminalStatus
+                : historyAssistant.status,
+            }
+          : {
+              ...oldAssistant,
+              id: run.messageId,
+              role: "assistant",
+              blocks: blocksForAssistant,
+              createdAt: oldAssistant?.createdAt ?? new Date().toISOString(),
+              ...(activityForAssistant !== undefined
+                ? {
+                    activity: activityForAssistant,
+                    activitySource: oldAssistant?.activitySource ?? "server",
+                  }
+                : {}),
+              status: terminal ? terminalStatus : "streaming",
+              ...(terminal
+                ? terminalStatus === "error"
+                  ? {
+                      error: {
+                        code: "DISCONNECTED",
+                        message: "Jawaban terputus.",
+                      },
+                    }
+                  : { error: undefined }
+                : {}),
+            };
         messages.push(assistant);
         if (pair)
           messages.sort(
@@ -824,6 +937,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           editOfMessageId ?? tempUserId,
           requestId,
           opts?.onUserPersisted,
+          opts?.onCommitted,
         );
         return false;
       };
@@ -858,7 +972,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
           remember(sessionId);
           if (last.status === "done")
             useSessionsStore.getState().pollTitle(sessionId);
-        } else await recover(set, get, sessionId, pending, ac, opts?.onUserPersisted);
+        } else
+          await recover(
+            set,
+            get,
+            sessionId,
+            pending,
+            ac,
+            opts?.onUserPersisted,
+            opts?.onCommitted,
+          );
         return;
       }
       if (handled) return;
@@ -881,7 +1004,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
     } catch (err: unknown) {
       if (pending && !ac.signal.aborted) {
-        await recover(set, get, sessionId, pending, ac, opts?.onUserPersisted);
+        await recover(
+          set,
+          get,
+          sessionId,
+          pending,
+          ac,
+          opts?.onUserPersisted,
+          opts?.onCommitted,
+        );
         return;
       }
       if (err instanceof Error && err.name === "AbortError") {
@@ -1122,18 +1253,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
     });
   },
 
-  startEdit: (sessionId, messageId, text) => {
+  startEdit: (sessionId, messageId, text, attachments) => {
     set((s) => ({
       editingBySession: {
         ...s.editingBySession,
-        [sessionId]: { messageId, text },
+        [sessionId]: {
+          messageId,
+          text,
+          ...(attachments ? { attachments } : {}),
+        },
       },
     }));
     const turn = decodeUserTurn(text);
     const composer = useComposerStore.getState();
 
-    composer.setText(sessionId, turn.text);
-    composer.setMessageContext(sessionId, turn.pastes, turn.reply);
+    // Phase 1: simpan draft pra-edit di editingContext (teks, lampiran
+    // lokal, paste, reply, mode) lalu isolasi: draft.attachments
+    // dikosongkan supaya upload lokal B/C lama tidak ikut terkirim saat
+    // submit edit. Lampiran asli pesan disimpan sebagai ID server.
+    composer.beginEdit(sessionId, {
+      messageId,
+      text: turn.text,
+      pastes: turn.pastes,
+      reply: turn.reply,
+      attachments: attachments ?? [],
+    });
   },
 
   cancelEdit: (sessionId) => {
@@ -1143,8 +1287,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return { editingBySession: next };
     });
     const composer = useComposerStore.getState();
-    composer.setText(sessionId, "");
-    composer.setMessageContext(sessionId, []);
+    // Phase 1: pulihkan draft pra-edit (teks, lampiran lokal, paste, reply).
+    composer.endEdit(sessionId);
+  },
+
+  completeEdit: (sessionId) => {
+    // Phase 1: keluar dari mode edit setelah submit sukses tanpa
+    // merestore savedDraft (draft sudah di-clear sebelumnya).
+    set((s) => {
+      const next = { ...s.editingBySession };
+      delete next[sessionId];
+      return { editingBySession: next };
+    });
   },
 
   reset: () => {
@@ -1169,6 +1323,23 @@ function finalizeStream(set: SetChatState, sessionId: string): void {
     delete nextControllers[sessionId];
     const existing = s.bySession[sessionId];
     if (!existing) return { controllers: nextControllers };
+    // Phase 3 — tutup aktivitas yang masih `running` bila stream berakhir
+    // tanpa `message.end` (abort, network error, parse error). Jalur
+    // `message.end` sudah menutupnya dengan state presisi
+    // (done/failed/stopped); `"stopped"` di sini adalah fallback jujur
+    // untuk "tidak selesai normal". Idempoten: hanya entri `running`
+    // yang disentuh, dan objek message tanpa aktivitas running tetap
+    // direferensikan ulang agar `MessageList` tidak re-render.
+    // Tanpa ini, `ActivityGroup` terus menampilkan spinner meski
+    // composer sudah diam (spec: "Akhiri indikator berjalan").
+    const closedMessages = existing.messages.map((m) =>
+      m.activity && m.activity.some((a) => a.state === "running")
+        ? {
+            ...m,
+            activity: closeRunningActivities(m.activity, "stopped") ?? m.activity,
+          }
+        : m,
+    );
     return {
       controllers: nextControllers,
       bySession: {
@@ -1178,6 +1349,7 @@ function finalizeStream(set: SetChatState, sessionId: string): void {
           streaming: false,
           phase: null,
           pendingClarification: null,
+          messages: closedMessages,
         },
       },
     };
@@ -1260,9 +1432,14 @@ async function consumeStream(
     requestId: string;
     userMessageId: string;
   }) => void,
+  onCommitted?: () => void,
 ): Promise<void> {
-  let autoOpened = false;
   let sawFirstDelta = false;
+  const streamStartedAt = performance.now();
+  let eventCount = 0;
+  let firstEventAt: number | null = null;
+  let firstDeltaAt: number | null = null;
+  let terminalStatus: string | null = null;
 
   const pending = new Map<string, PendingDelta>();
   let rafId: number | null = null;
@@ -1332,12 +1509,20 @@ async function consumeStream(
   const stream = parseSse(body);
   try {
     for await (const chunk of stream) {
+      eventCount += 1;
+      if (firstEventAt === null) firstEventAt = performance.now();
+
       if (chunk.event === "message") continue;
       let data: unknown;
       try {
         data = JSON.parse(chunk.data);
       } catch {
         continue;
+      }
+
+      if (chunk.event === "message.end") {
+        const payload = data as { status?: unknown };
+        if (typeof payload.status === "string") terminalStatus = payload.status;
       }
 
       if (chunk.event === "message.start") {
@@ -1360,6 +1545,18 @@ async function consumeStream(
         );
         assistantIdRef.current = messageId;
 
+        // Phase 2 — sinyal commit live untuk send biasa DAN edit.
+        // message.start hanya dikirim setelah server mempersistenkan
+        // user message, sehingga userMessageId valid = bukti commit.
+        // Edit tidak punya requestId; ID user lama saja bukan bukti,
+        // jadi event inilah satu-satunya sinyal commit untuk edit.
+        if (onCommitted && typeof userMessageId === "string") {
+          try {
+            onCommitted();
+          } catch {
+            // error callback tidak boleh memutus stream
+          }
+        }
         // Sinyal commit live: setelah rekonsiliasi ID, userMessageId
         // yang valid membuktikan server sudah menyimpan user message.
         // 202 / await send / keberadaan assistant id bukan bukti.
@@ -1386,6 +1583,7 @@ async function consumeStream(
         const idx = payload.index;
         const d = payload.delta;
         if (typeof idx === "number" && typeof d === "string" && d.length > 0) {
+          if (firstDeltaAt === null) firstDeltaAt = performance.now();
           if (!sawFirstDelta) {
             sawFirstDelta = true;
             applyDeltaBatch(set, [
@@ -1416,30 +1614,6 @@ async function consumeStream(
         chunk.event,
         data,
       );
-
-      if (autoOpened || chunk.event !== "tool.end") continue;
-
-      const activeChat = matchPath("/chat/:id", window.location.pathname);
-      if (activeChat?.params.id !== sessionId) continue;
-
-      const { callId } = data as { callId: string };
-      const message = get().bySession[sessionId]?.messages.find(
-        (item) => item.id === assistantIdRef.current,
-      );
-
-      const tool = message?.tools?.find((item) => item.callId === callId);
-      if (!message || tool?.status !== "ok") continue;
-      if (tool.name !== "present_files" && tool.name !== "create_file")
-        continue;
-
-      const file = message.blocks
-        .slice(tool.beforeIndex)
-        .find((block) => block?.type === "file" && block.preview !== "none");
-
-      if (file?.type !== "file") continue;
-
-      autoOpened = true;
-      useUIStore.getState().openPreview(file);
     }
   } finally {
     doFlush();
@@ -1455,6 +1629,20 @@ async function consumeStream(
       timeoutId = null;
     }
     scheduled = false;
+
+    emitStreamTelemetry({
+      sessionId,
+      eventCount,
+      timeToFirstEventMs:
+        firstEventAt !== null
+          ? Math.round(firstEventAt - streamStartedAt)
+          : null,
+      timeToFirstDeltaMs:
+        firstDeltaAt !== null
+          ? Math.round(firstDeltaAt - streamStartedAt)
+          : null,
+      terminalStatus,
+    });
   }
 }
 
@@ -1577,6 +1765,24 @@ function handleEvent(
   let updates: Partial<ChatMessage> | null = null;
 
   switch (event) {
+    case "activity.upsert": {
+      const incoming =
+        isTurnActivity(payload)
+          ? payload
+          : isTurnActivity((payload as { activity?: unknown }).activity)
+            ? (payload as { activity: TurnActivity }).activity
+            : null;
+      if (!incoming) return;
+
+      // Saat event baru dan lama hadir sekaligus, representasi server
+      // menggantikan fallback legacy. Dedupe/terminal-first ditangani merge.
+      const base = msg.activitySource === "server" ? msg.activity ?? [] : [];
+      updates = {
+        activity: mergeActivityUpdate(base, incoming),
+        activitySource: "server",
+      };
+      break;
+    }
     case "webSources":
       updates = { webSources: normalizeWebSources(payload.webSources) };
       break;
@@ -1584,18 +1790,34 @@ function handleEvent(
       updates = { sources: payload.sources as any };
       break;
     case "thinking.delta": {
-      if (msg.thinking || !payload.delta) return;
+      if (msg.activitySource === "server") return;
+      if (!payload.delta) return;
 
-      updates = { thinking: { done: false } };
+      const alreadyRunning = msg.thinking?.done === false;
+      updates = {
+        thinking: alreadyRunning ? msg.thinking : { done: false },
+        activity: alreadyRunning
+          ? msg.activity
+          : [
+              ...(msg.activity ?? []),
+              startLegacyThinking(msg.activity, msg.blocks.length),
+            ],
+        activitySource: "legacy",
+      };
       break;
     }
 
     case "thinking.end": {
+      if (msg.activitySource === "server") return;
+
+      const nextActivity = endLegacyThinking(msg.activity, "done");
       updates = {
         thinking: {
           done: true,
           durationMs: payload.durationMs as number,
         },
+        ...(nextActivity !== undefined ? { activity: nextActivity } : {}),
+        activitySource: "legacy",
       };
       break;
     }
@@ -1623,20 +1845,43 @@ function handleEvent(
       updates = { blocks };
       break;
     }
-    case "tool.start":
+    case "tool.start": {
+      const tool = {
+        callId: payload.callId as string,
+        name: payload.name as string,
+        status: "running" as const,
+        beforeIndex: msg.blocks.length,
+      };
+      const activity =
+        msg.activitySource === "server" || !payload.callId
+          ? msg.activity
+          : mergeActivityUpdate(
+              msg.activity,
+              startLegacyTool(
+                msg.activity,
+                payload.callId as string,
+                payload.name as string,
+                tool.beforeIndex,
+              ),
+            );
       updates = {
-        tools: [
-          ...(msg.tools || []),
-          {
-            callId: payload.callId,
-            name: payload.name,
-            status: "running",
-            beforeIndex: msg.blocks.length,
-          },
-        ],
+        tools: [...(msg.tools || []), tool],
+        ...(activity !== undefined ? { activity } : {}),
+        ...(msg.activitySource === "server"
+          ? {}
+          : { activitySource: "legacy" as const }),
       };
       break;
-    case "tool.end":
+    }
+    case "tool.end": {
+      const nextActivity =
+        msg.activitySource === "server" || !payload.callId
+          ? msg.activity
+          : endLegacyTool(
+              msg.activity,
+              payload.callId as string,
+              payload.ok === true,
+            );
       updates = {
         tools: (msg.tools || []).map((t) =>
           t.callId === payload.callId
@@ -1647,8 +1892,13 @@ function handleEvent(
               }
             : t,
         ),
+        ...(nextActivity !== undefined ? { activity: nextActivity } : {}),
+        ...(msg.activitySource === "server"
+          ? {}
+          : { activitySource: "legacy" as const }),
       };
       break;
+    }
     case "media.progress": {
       const mp = payload as MediaProgress;
       updates = {
@@ -1690,8 +1940,23 @@ function handleEvent(
                         payload.webSources === undefined
                           ? m.webSources
                           : normalizeWebSources(payload.webSources),
+                      ...(m.activity !== undefined
+                        ? {
+                            activity: closeRunningActivities(
+                              m.activity,
+                              payload.status === "done"
+                                ? "done"
+                                : payload.status === "aborted"
+                                  ? "stopped"
+                                  : "failed",
+                            ),
+                          }
+                        : {}),
                       ...(payload.truncated === true
                         ? { truncated: true }
+                        : {}),
+                      ...(payload.limitReason
+                        ? { limitReason: payload.limitReason }
                         : {}),
                       ...(payload.status === "done" ||
                       payload.status === "aborted"

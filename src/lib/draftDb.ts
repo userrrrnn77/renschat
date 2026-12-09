@@ -21,7 +21,16 @@ export interface PersistedAttachment {
   processingDeadline?: number;
 }
 
+export type PersistedResearchMode = "off" | "search" | "dive";
+
 export interface PersistedDraft {
+  /**
+   * Phase 4 — pilihan riset terpadu per draft. undefined berarti "ikut
+   * global". "off" adalah override eksplisit yang WAJIB dipertahankan
+   * (jangan di-drop seperti boolean lama).
+   */
+  researchMode?: PersistedResearchMode;
+  /** @deprecated Phase 4 — hanya untuk migrasi draft lama. */
   deepResearch?: boolean;
   deepThink?: boolean;
   text: string;
@@ -53,7 +62,12 @@ export interface PendingIntent {
   text: string;
   attachments: PendingIntentAttachment[];
   reply?: { messageId: string; text: string };
+  /** Phase 4 — mode riset efektif yang disnapshot saat submit. */
+  researchMode?: PersistedResearchMode;
+  /** @deprecated Phase 4 — hanya untuk intent lama. */
   deepResearch?: boolean;
+  /** @deprecated Phase 4 — hanya untuk intent lama. */
+  deepDive?: boolean;
   deepThink?: boolean;
   editOfMessageId?: string;
   createdAt: string;

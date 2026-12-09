@@ -61,7 +61,9 @@ export function UserMessage({
 
   const handleEdit = (): void => {
     if (isStreaming) return;
-    startEdit(sessionId, message.id, rawText);
+    // Phase 1: kirim lampiran asli pesan agar ditampilkan dan dipertahankan
+    // saat edit (tidak di-presign ulang; ID server langsung dipakai).
+    startEdit(sessionId, message.id, rawText, message.attachments);
   };
 
   const canEdit = !isStreaming && message.status === "done";

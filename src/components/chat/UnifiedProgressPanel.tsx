@@ -64,6 +64,12 @@ export function UnifiedProgressPanel({
       step.state === "running" ||
       step.state === "failed",
   ).length;
+
+  // Phase 2 — skipped run without real work carries no information: drop
+  // the panel and its empty checklist entirely.
+  const isSkippedRun = researchProgress?.state === "skipped";
+  if (isSkippedRun && usefulStepCount === 0) return null;
+
   if (!isStreaming) {
     if (!researchProgress) return null;
     const keepOnFailure =
@@ -89,6 +95,13 @@ export function UnifiedProgressPanel({
   const completedSteps = steps.filter((s) => s.state === "done").length;
   const percent =
     steps.length > 0 ? Math.round((completedSteps / steps.length) * 100) : 0;
+
+  // Phase 2 — when the run finished as "skipped" but real work already
+  // happened, keep the meaningful done/failed rows and fold the skipped
+  // tail so the panel does not dangle a long checklist of strikethroughs.
+  const displaySteps = isSkippedRun
+    ? steps.filter((step) => step.state !== "skipped")
+    : steps;
 
   return (
     <div className="mb-4 w-full rounded-xl border border-line bg-surface/50 overflow-hidden text-sm">
@@ -169,9 +182,9 @@ export function UnifiedProgressPanel({
           )}
 
           {/* Research Steps Timeline */}
-          {steps.length > 0 && (
+          {displaySteps.length > 0 && (
             <div className="flex flex-col gap-2 mt-1">
-              {steps.map((step) => {
+              {displaySteps.map((step) => {
                 const isRunning = step.state === "running";
                 const isDoneStep = step.state === "done";
                 const isSkipped = step.state === "skipped";

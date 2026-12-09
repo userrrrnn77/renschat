@@ -40,6 +40,7 @@ export function errorKind(code: string | undefined): ErrorKind {
     case "JOB_TIMEOUT":
     case "COMMAND_TIMEOUT":
     case "HTTP_504":
+    case "SAFETY_TIMEOUT":
       return "timeout";
     case "PROVIDER_REFUSED":
       return "refused";
@@ -115,6 +116,8 @@ export function errorI18nKey(code: string | undefined): string {
       return "errors.uploadUnsupported";
     case "ASSET_EXPIRED":
       return "errors.assetExpired";
+    case "SAFETY_TIMEOUT":
+      return "errors.safetyTimeout";
     case "GENERATION_BUSY":
       return "errors.busy";
     case "TOKEN_QUOTA_EXCEEDED":

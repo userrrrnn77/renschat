@@ -17,11 +17,9 @@
 // language passed in (same convention as `getToolProgressLabel`).
 
 import type { ChatMessage, PendingClarification, StreamPhase } from "../types";
-import {
-  fallbackResearchLabel,
-  type ResearchProgressState,
-} from "./researchProgress";
+import type { ResearchProgressState } from "./researchProgress";
 import { getToolProgressLabel } from "./toolLabels";
+import { isSilentThinkingGroup } from "./turnActivityView";
 
 /**
  * Minimal slice of the chat store's `bySession[id]` shape that the resolver
@@ -78,6 +76,11 @@ export function resolveComposerActivity(
   if (!session.streaming) return null;
   if (session.pendingClarification) return null;
 
+  // Phase 2 — `checking_safety` is rendered inline at the active
+  // assistant message (see AssistantMessage). Composer must stay quiet
+  // so the same label is not shown twice.
+  if (session.phase === "checking_safety") return null;
+
   const messages = session.messages;
   const last = messages.length > 0 ? messages[messages.length - 1] : null;
   const active =
@@ -85,10 +88,21 @@ export function resolveComposerActivity(
       ? last
       : null;
 
-  // 2. Running tool — most recently started wins. `tool.start` appends to
-  //    `tools[]` and `tool.end` mutates in place, so array order reflects
-  //    start order. The last still-running entry is the freshest one.
-  if (active?.tools && active.tools.length > 0) {
+  // Canonical activity (Phase 1) that the message renderer will actually
+  // draw. Non-silent activity groups own the activity indicator for the
+  // turn; legacy `tools[]` only adds a label when canonical is empty or
+  // only done thinking.
+  const canonical = active?.activity;
+  const hasCanonicalActivity =
+    !!canonical &&
+    canonical.length > 0 &&
+    !isSilentThinkingGroup(canonical);
+
+  // 2. Running legacy tool — most recently started wins. `tool.start`
+  //    appends to `tools[]` and `tool.end` mutates in place, so array
+  //    order reflects start order. Skipped when the canonical activity
+  //    list already renders the same work in the message.
+  if (!hasCanonicalActivity && active?.tools && active.tools.length > 0) {
     for (let i = active.tools.length - 1; i >= 0; i -= 1) {
       const tool = active.tools[i];
       if (tool.status === "running") {
@@ -102,7 +116,9 @@ export function resolveComposerActivity(
 
   // 3. Research running on the same turn. `runId` equals the active
   //    assistant message id (see `applyResearchProgress` in chatStore),
-  //    so a stale run cannot leak into the next turn.
+  //    so a stale run cannot leak into the next turn. UnifiedProgressPanel
+  //    is the single owner of research activity in the message, so the
+  //    composer stays quiet whenever it would duplicate that panel.
   const research = session.researchProgress;
   if (
     active &&
@@ -110,18 +126,17 @@ export function resolveComposerActivity(
     research.state === "running" &&
     research.runId === active.id
   ) {
-    const locale = localeFor(language);
-    const label =
-      research.locale === locale && research.currentLabel
-        ? research.currentLabel
-        : fallbackResearchLabel("running", locale);
-    return { key: `research:${research.runId}:${label}`, label };
+    return null;
   }
 
-  // 4. First visible text/code suppresses the status line. A new tool or
-  //    research step starting later re-enters at (2)/(3), which is how the
-  //    line "re-shows" after output per the contract.
-  if (active && hasVisibleOutput(active)) return null;
+  // 4. First visible text/code suppresses the status line. Phase 2: a
+  //    rendered activity group (summary in the message) also suppresses
+  //    the composer's generic status — only silent "done thinking" is
+  //    allowed to fall through so a lone waiting indicator still appears.
+  if (active) {
+    if (hasVisibleOutput(active)) return null;
+    if (hasCanonicalActivity) return null;
+  }
 
   // 5. Retrieving / preparing fallback. `phase === "clarifying"` without a
   //    pending question falls through to preparing (wait-for-clarification

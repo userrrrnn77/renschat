@@ -129,6 +129,7 @@
     "videoLoadError": "Failed to load video"
   },
   "chat": {
+    "checkingSafety": "Checking request safety…",
     "progress": {
       "failed": "Process failed or interrupted",
       "cancelled": "Cancelled",
@@ -138,6 +139,17 @@
       "thinkingHeader": "Thinking Process",
       "thinkingDesc": "Analyzing context and formulating strategy...",
       "preparing": "Preparing search..."
+    },
+    "activity": {
+      "thinkingRunning": "Thinking…",
+      "thinkingDone": "Finished thinking",
+      "thinkingFailed": "Thinking stopped",
+      "thinkingStopped": "Thinking cancelled",
+      "toolDone": "Done",
+      "workedFor": "Worked for {{duration}}",
+      "detailsLabel": "Activity details",
+      "expand": "Show details",
+      "collapse": "Hide details"
     },
     "turnReceived": "Your request was recorded. Reload the conversation to see any saved result.",
     "commandNotExecuted": "The requested command did not run. Try sending it again.",
@@ -245,7 +257,8 @@
     "second": "{{count}}s"
   },
   "composer": {
-    "deepThinkHint": "Use high reasoning for this answer. Can be combined with DeepSearch.",
+    "deepComboHint": "Search the web and dig deeper into sources",
+    "deepThinkHint": "Use high reasoning for this answer. Can be combined with DeepCombo.",
     "attachFile": "Attach file",
     "chars": "{{count}} chars",
     "chars_one": "",
@@ -310,6 +323,7 @@
     "rate": "Too many requests. Try again in a moment.",
     "refused": "The AI provider refused the request. Try adjusting your prompt.",
     "timeout": "The process is taking longer than usual. Please try again.",
+    "safetyTimeout": "Safety verification took too long. Please try again.",
     "unknown": "Something went wrong while processing the request.",
     "media": "Media generation is currently unavailable.",
     "upload": "Upload failed. Check the file and try again.",

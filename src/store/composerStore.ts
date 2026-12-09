@@ -28,36 +28,83 @@ export interface PastedText {
   text: string;
 }
 
-const getGlobalMode = (mode: "deepResearch" | "deepThink"): boolean => {
+/**
+ * Phase 1 — konteks edit pesan. Menyimpan lampiran asli pesan (dari server)
+ * yang tidak boleh di-presign ulang / dihapus server-side saat dilepas, serta
+ * snapshot draft pra-edit untuk direstore saat Cancel.
+ */
+export interface EditingContext {
+  messageId: string;
+  originalAttachments: import("../types").AttachmentRef[];
+  removedIds: string[];
+  savedDraft: {
+    text: string;
+    attachments: AttachmentUpload[];
+    pastedTexts: PastedText[];
+    reply?: ReplyQuote;
+    researchMode?: ResearchMode;
+    deepThink?: boolean;
+  };
+}
+
+export interface BeginEditInput {
+  messageId: string;
+  text: string;
+  pastes: string[];
+  reply?: ReplyQuote;
+  attachments: import("../types").AttachmentRef[];
+}
+
+export type ResearchMode = "off" | "search" | "dive";
+
+const getGlobalDeepThink = (): boolean => {
   if (typeof window === "undefined") return false;
   try {
-    return localStorage.getItem(`renschat.${mode}`) === "true";
+    return localStorage.getItem("renschat.deepThink") === "true";
   } catch {
     return false;
+  }
+};
+
+/**
+ * Phase 4 — mode riset global tunggal. Migrasi dari kunci lama
+ * `renschat.deepResearch`: "true" → "search", selain itu "off".
+ */
+const getGlobalResearchMode = (): ResearchMode => {
+  if (typeof window === "undefined") return "off";
+  try {
+    const raw = localStorage.getItem("renschat.researchMode");
+    if (raw === "off" || raw === "search" || raw === "dive") return raw;
+    return localStorage.getItem("renschat.deepResearch") === "true"
+      ? "search"
+      : "off";
+  } catch {
+    return "off";
   }
 };
 
 interface ComposerState {
   userId: string | null;
   hydratedUserId: string | null;
-  globalDeepResearch: boolean;
+  globalResearchMode: ResearchMode;
   globalDeepThink: boolean;
   drafts: Record<
     string,
     {
       text: string;
-      deepResearch?: boolean;
+      researchMode?: ResearchMode;
       deepThink?: boolean;
       attachments: AttachmentUpload[];
       pastedTexts: PastedText[];
       reply?: ReplyQuote;
+      editingContext?: EditingContext;
     }
   >;
   uploadControllers: Record<string, AbortController>;
   setUser: (userId: string) => void;
   open: (key: string) => () => void;
-  setDeepResearch: (key: string, checked: boolean) => void;
-  setDraftMode: (key: string, mode: "deepResearch" | "deepThink", checked: boolean) => void;
+  setResearchMode: (key: string, mode: ResearchMode) => void;
+  setDeepThink: (key: string, checked: boolean) => void;
   setText: (key: string, text: string) => void;
   setReply: (key: string, reply: ReplyQuote | null) => void;
   setMessageContext: (
@@ -79,6 +126,9 @@ interface ComposerState {
     localId: string,
     sessionId: string | null,
   ) => void;
+  beginEdit: (key: string, input: BeginEditInput) => void;
+  endEdit: (key: string) => void;
+  removeOriginalAttachment: (key: string, id: string) => void;
   moveDraft: (fromKey: string, toKey: string) => void;
   clear: (key: string, opts?: { keepServerFiles?: boolean }) => void;
   reset: () => void;
@@ -136,7 +186,7 @@ function deleteServerFile(fileId: string): void {
 }
 
 function toPersistedDraft(draft: {
-  deepResearch?: boolean;
+  researchMode?: ResearchMode;
   deepThink?: boolean;
   text: string;
   attachments: AttachmentUpload[];
@@ -144,8 +194,12 @@ function toPersistedDraft(draft: {
   reply?: ReplyQuote;
 }): PersistedDraft {
   return {
-    ...(draft.deepThink ? { deepThink: true } : {}),
-    ...(draft.deepResearch ? { deepResearch: true } : {}),
+    // Phase 4 — pertahankan override eksplisit (termasuk "off" dan
+    // deepThink=false). Hanya omit bila user belum override global.
+    ...(draft.researchMode !== undefined
+      ? { researchMode: draft.researchMode }
+      : {}),
+    ...(draft.deepThink !== undefined ? { deepThink: draft.deepThink } : {}),
     text: draft.text,
     attachments: draft.attachments.map((a) => ({
       localId: a.localId,
@@ -178,7 +232,9 @@ function persistDraft(
     (draft.text === "" &&
       draft.attachments.length === 0 &&
       draft.pastedTexts.length === 0 &&
-      !draft.reply && !draft.deepResearch && !draft.deepThink)
+      !draft.reply &&
+      draft.researchMode === undefined &&
+      draft.deepThink === undefined)
   ) {
     void deleteDraft(userId, key).catch((err: unknown) => {
       // eslint-disable-next-line no-console
@@ -415,9 +471,19 @@ export const useComposerStore = create<ComposerState>((set, get) => {
       set((s) => {
         if (s.userId !== userId) return s;
         const existing = s.drafts[key];
+        // Phase 4 — migrasi draft lama (boolean `deepResearch`) ke
+        // `researchMode`. `researchMode` yang sudah ada menang.
+        const persistedMode: ResearchMode | undefined =
+          persisted.researchMode !== undefined
+            ? persisted.researchMode
+            : persisted.deepResearch !== undefined
+              ? persisted.deepResearch
+                ? "search"
+                : "off"
+              : undefined;
         const merged = existing
           ? {
-              deepResearch: existing.deepResearch ?? persisted.deepResearch,
+              researchMode: existing.researchMode ?? persistedMode,
               deepThink: existing.deepThink ?? persisted.deepThink,
               text: existing.text || persisted.text,
               pastedTexts:
@@ -433,8 +499,12 @@ export const useComposerStore = create<ComposerState>((set, get) => {
             }
           : {
               text: persisted.text,
-              deepResearch: persisted.deepResearch,
-              deepThink: persisted.deepThink,
+              ...(persistedMode !== undefined
+                ? { researchMode: persistedMode }
+                : {}),
+              ...(persisted.deepThink !== undefined
+                ? { deepThink: persisted.deepThink }
+                : {}),
               pastedTexts: persisted.pastedTexts,
               attachments,
               ...(persisted.reply ? { reply: persisted.reply } : {}),
@@ -585,8 +655,8 @@ export const useComposerStore = create<ComposerState>((set, get) => {
   return {
     userId: null,
     hydratedUserId: null,
-    globalDeepResearch: getGlobalMode("deepResearch"),
-    globalDeepThink: getGlobalMode("deepThink"),
+    globalResearchMode: getGlobalResearchMode(),
+    globalDeepThink: getGlobalDeepThink(),
     drafts: {},
     uploadControllers: {},
 
@@ -613,19 +683,44 @@ export const useComposerStore = create<ComposerState>((set, get) => {
       return () => view.abort();
     },
 
-    setDeepResearch: (key, checked) => get().setDraftMode(key, "deepResearch", checked),
-    setDraftMode: (key, mode, checked) => {
+    setResearchMode: (key, mode) => {
       try {
-        localStorage.setItem(`renschat.${mode}`, String(checked));
+        localStorage.setItem("renschat.researchMode", mode);
       } catch {}
-      
+
       set((state) => ({
-        ...(mode === "deepResearch" ? { globalDeepResearch: checked } : { globalDeepThink: checked }),
+        globalResearchMode: mode,
         drafts: {
           ...state.drafts,
           [key]: {
-            ...(state.drafts[key] ?? { text: "", attachments: [], pastedTexts: [] }),
-            [mode]: checked,
+            ...(state.drafts[key] ?? {
+              text: "",
+              attachments: [],
+              pastedTexts: [],
+            }),
+            researchMode: mode,
+          },
+        },
+      }));
+      persistDraft(get().userId, key, get().drafts);
+    },
+
+    setDeepThink: (key, checked) => {
+      try {
+        localStorage.setItem("renschat.deepThink", String(checked));
+      } catch {}
+
+      set((state) => ({
+        globalDeepThink: checked,
+        drafts: {
+          ...state.drafts,
+          [key]: {
+            ...(state.drafts[key] ?? {
+              text: "",
+              attachments: [],
+              pastedTexts: [],
+            }),
+            deepThink: checked,
           },
         },
       }));
@@ -1006,6 +1101,104 @@ export const useComposerStore = create<ComposerState>((set, get) => {
       })();
     },
 
+    beginEdit: (key, input) => {
+      const userId = get().userId;
+      set((s) => {
+        const existing = s.drafts[key] ?? {
+          text: "",
+          attachments: [],
+          pastedTexts: [],
+        };
+        return {
+          drafts: {
+            ...s.drafts,
+            [key]: {
+              // Isolasi: upload lokal pra-edit TIDAK ikut ditampilkan /
+              // dikirim saat edit. Disimpan di editingContext.savedDraft.
+              text: input.text,
+              attachments: [],
+              pastedTexts: input.pastes.map((text) => ({
+                localId: makeLocalId(),
+                text,
+              })),
+              ...(input.reply ? { reply: input.reply } : {}),
+              ...(existing.researchMode !== undefined
+                ? { researchMode: existing.researchMode }
+                : {}),
+              ...(existing.deepThink !== undefined
+                ? { deepThink: existing.deepThink }
+                : {}),
+              editingContext: {
+                messageId: input.messageId,
+                originalAttachments: input.attachments,
+                removedIds: [],
+                savedDraft: {
+                  text: existing.text,
+                  attachments: existing.attachments,
+                  pastedTexts: existing.pastedTexts,
+                  ...(existing.reply ? { reply: existing.reply } : {}),
+                  ...(existing.researchMode !== undefined
+                    ? { researchMode: existing.researchMode }
+                    : {}),
+                  ...(existing.deepThink !== undefined
+                    ? { deepThink: existing.deepThink }
+                    : {}),
+                },
+              },
+            },
+          },
+        };
+      });
+      persistDraft(userId, key, get().drafts);
+    },
+
+    endEdit: (key) => {
+      const userId = get().userId;
+      set((s) => {
+        const d = s.drafts[key];
+        if (!d?.editingContext) return s;
+        const saved = d.editingContext.savedDraft;
+        return {
+          drafts: {
+            ...s.drafts,
+            [key]: {
+              text: saved.text,
+              attachments: saved.attachments,
+              pastedTexts: saved.pastedTexts,
+              ...(saved.reply ? { reply: saved.reply } : {}),
+              ...(saved.researchMode !== undefined
+                ? { researchMode: saved.researchMode }
+                : {}),
+              ...(saved.deepThink !== undefined
+                ? { deepThink: saved.deepThink }
+                : {}),
+            },
+          },
+        };
+      });
+      persistDraft(userId, key, get().drafts);
+    },
+
+    removeOriginalAttachment: (key, id) => {
+      set((s) => {
+        const d = s.drafts[key];
+        if (!d?.editingContext) return s;
+        if (d.editingContext.removedIds.includes(id)) return s;
+        return {
+          drafts: {
+            ...s.drafts,
+            [key]: {
+              ...d,
+              editingContext: {
+                ...d.editingContext,
+                removedIds: [...d.editingContext.removedIds, id],
+              },
+            },
+          },
+        };
+      });
+    },
+
     moveDraft: (fromKey, toKey) => {
       // Catatan: JANGAN panggil moveDraft untuk draft baru sebelum commit.
       // Draft baru tetap tinggal di key "new" hingga `onUserPersisted`
@@ -1018,7 +1211,7 @@ export const useComposerStore = create<ComposerState>((set, get) => {
         const existing = s.drafts[toKey];
         const merged = existing
           ? {
-              deepResearch: fromDraft.deepResearch ?? existing.deepResearch,
+              researchMode: fromDraft.researchMode ?? existing.researchMode,
               deepThink: fromDraft.deepThink ?? existing.deepThink,
               text: existing.text || fromDraft.text,
               pastedTexts:
@@ -1072,12 +1265,12 @@ export const useComposerStore = create<ComposerState>((set, get) => {
       set((s) => ({
         drafts: {
           ...s.drafts,
-          [key]: { 
-            text: "", 
-            attachments: [], 
+          [key]: {
+            text: "",
+            attachments: [],
             pastedTexts: [],
-            deepResearch: draft?.deepResearch ?? getGlobalMode("deepResearch"),
-            deepThink: draft?.deepThink ?? getGlobalMode("deepThink"),
+            researchMode: draft?.researchMode ?? getGlobalResearchMode(),
+            deepThink: draft?.deepThink ?? getGlobalDeepThink(),
           },
         },
       }));

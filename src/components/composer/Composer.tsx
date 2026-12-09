@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Plus, ArrowUp, Square, X, Pencil } from "lucide-react";
-import { useComposerStore } from "../../store/composerStore";
+import { useComposerStore, type ResearchMode } from "../../store/composerStore";
 import { useChatStore } from "../../store/chatStore";
 import { useSessionsStore } from "../../store/sessionsStore";
 import { ComposerActivityLine } from "./ComposerActivityLine";
@@ -12,6 +12,11 @@ import { AttachmentChip } from "./AttachmentChip";
 import { Spinner } from "../ui/Spinner";
 import { PastedTextBubble } from "../chat/PastedTextBubble";
 import { encodeUserTurn } from "../../lib/userTurn";
+import {
+  MAX_ENCODED_USER_TURN_CHARS,
+  didAcceptAllPasteFiles,
+  planComposerSubmitText,
+} from "../../lib/composerMessageLimit";
 import { cn } from "../../lib/cn";
 import {
   loadPendingIntent,
@@ -27,7 +32,7 @@ interface TurnSnapshot {
   userMessageId: string;
 }
 
-const MAX_MESSAGE_CHARS = 100_000_000_000;
+const MAX_MESSAGE_CHARS = MAX_ENCODED_USER_TURN_CHARS;
 
 function waitForUploadsReady(
   key: string,
@@ -86,12 +91,14 @@ export function Composer({
   }, [userId, key, open]);
 
   const savedDraft = useComposerStore((s) => s.drafts[key]);
-  const globalDeepResearch = useComposerStore((s) => s.globalDeepResearch);
+  const globalResearchMode = useComposerStore((s) => s.globalResearchMode);
   const globalDeepThink = useComposerStore((s) => s.globalDeepThink);
 
-  const deepResearch = savedDraft?.deepResearch ?? globalDeepResearch;
+  const researchMode: ResearchMode =
+    savedDraft?.researchMode ?? globalResearchMode;
   const deepThink = savedDraft?.deepThink ?? globalDeepThink;
-  const setDraftMode = useComposerStore((s) => s.setDraftMode);
+  const setResearchMode = useComposerStore((s) => s.setResearchMode);
+  const setDeepThink = useComposerStore((s) => s.setDeepThink);
   const reply = savedDraft?.reply;
   const setReply = useComposerStore((s) => s.setReply);
 
@@ -108,6 +115,7 @@ export function Composer({
     removeAttachment,
     removePastedText,
     retryAttachment,
+    removeOriginalAttachment,
     clear,
   } = useComposerStore();
 
@@ -116,6 +124,7 @@ export function Composer({
     isNew ? undefined : s.editingBySession[sessionId],
   );
   const cancelEdit = useChatStore((s) => s.cancelEdit);
+  const completeEdit = useChatStore((s) => s.completeEdit);
   const upsertSession = useSessionsStore((s) => s.upsert);
   const navigate = useNavigate();
   const submittingRef = useRef(false);
@@ -189,10 +198,18 @@ export function Composer({
   };
 
   async function runSubmit(): Promise<void> {
+    const latest = useComposerStore.getState().drafts[key];
+    const editCtxCheck = latest?.editingContext;
+    const hasKeptOriginal = editCtxCheck
+      ? editCtxCheck.originalAttachments.some(
+          (a) => !editCtxCheck.removedIds.includes(a.id),
+        )
+      : false;
     if (
       !draft.text.trim() &&
       draft.pastedTexts.length === 0 &&
-      draft.attachments.length === 0
+      draft.attachments.length === 0 &&
+      !hasKeptOriginal
     ) {
       return;
     }
@@ -211,57 +228,42 @@ export function Composer({
     setIsPreparing(true);
 
     try {
-      const baseText = encodeUserTurn({
-        text: draft.text,
-        pastes: [],
-        ...(reply ? { reply } : {}),
-      });
-
-      if (baseText.length > MAX_MESSAGE_CHARS) {
-        setError(
-          t("composer.errors.messageTooLong", {
-            limit: messageLimitLabel,
-          }),
-        );
-        return;
-      }
-
       // `activeKey` selalu key UI/poll. Untuk draft baru, tetap "new"
       // sampai commit. `transportSessionId` adalah sessionId nyata untuk
       // presign/send.
       const activeKey = key;
       let transportSessionId: string | null = isNew ? null : sessionId;
 
-      let combinedText = encodeUserTurn({
+      const plan = planComposerSubmitText({
         text: draft.text,
         pastes: draft.pastedTexts.map((p) => p.text),
         ...(reply ? { reply } : {}),
       });
 
-      if (combinedText.length > MAX_MESSAGE_CHARS) {
-        if (draft.pastedTexts.length === 0) {
-          setError(
-            t("composer.errors.totalTooLong", {
-              limit: messageLimitLabel,
-            }),
-          );
-          return;
-        }
-
-        setStatus(t("composer.uploadingPastes"));
-        const pasteFiles = draft.pastedTexts.map(
-          (paste, index) =>
-            new File(
-              [paste.text],
-              draft.pastedTexts.length === 1
-                ? "paste.txt"
-                : `paste-${index + 1}.txt`,
-              { type: "text/plain" },
-            ),
+      if (plan.action === "error") {
+        setError(
+          t(
+            plan.error === "messageTooLong"
+              ? "composer.errors.messageTooLong"
+              : "composer.errors.totalTooLong",
+            { limit: messageLimitLabel },
+          ),
         );
+        return;
+      }
+
+      let combinedText = plan.encodedText;
+
+      if (plan.action === "convertPastes") {
+        setStatus(t("composer.uploadingPastes"));
         // Paste → file hanya jika sudah ada sessionId transport; untuk
         // draft baru, file disimpan lokal dulu dan diunggah pada flush.
-        const uploads = addFiles(activeKey, pasteFiles, transportSessionId);
+        // addFiles harus menerima SEMUA file sebelum paste dibuang.
+        const uploads = addFiles(activeKey, plan.pasteFiles, transportSessionId);
+        if (!didAcceptAllPasteFiles(plan.pasteFiles.length, uploads.length)) {
+          setError(t("composer.errors.uploadPastesFailed"));
+          return;
+        }
 
         useComposerStore
           .getState()
@@ -293,21 +295,25 @@ export function Composer({
         }
 
         const current = useComposerStore.getState().drafts[activeKey] ?? draft;
-        combinedText = encodeUserTurn({
+        const afterConversion = planComposerSubmitText({
           text: current.text,
           pastes: [],
           ...(current.reply ? { reply: current.reply } : {}),
         });
 
-        if (combinedText.length > MAX_MESSAGE_CHARS) {
+        if (afterConversion.action === "error") {
           setError(
-            t("composer.errors.messageTooLong", {
-              limit: messageLimitLabel,
-            }),
+            t(
+              afterConversion.error === "messageTooLong"
+                ? "composer.errors.messageTooLong"
+                : "composer.errors.totalTooLong",
+              { limit: messageLimitLabel },
+            ),
           );
           return;
         }
 
+        combinedText = afterConversion.encodedText;
         setStatus(null);
       }
 
@@ -321,22 +327,53 @@ export function Composer({
           const cur = useComposerStore.getState().drafts[activeKey];
           return (cur?.pastedTexts.length ?? 0) > 0;
         })());
+      const curDraft = useComposerStore.getState().drafts[activeKey];
+      const curEditCtx = curDraft?.editingContext;
+      const keptOriginalCount = curEditCtx
+        ? curEditCtx.originalAttachments.filter(
+            (a) => !curEditCtx.removedIds.includes(a.id),
+          ).length
+        : 0;
       const hasAttachments =
-        (useComposerStore.getState().drafts[activeKey]?.attachments.length ??
-          0) > 0;
+        ((curDraft?.attachments.length ?? 0) + keptOriginalCount) > 0;
       if (!hasMeaningfulText && !hasAttachments) {
         setError(t("composer.errors.emptyMessage"));
         return;
       }
 
+      // Phase 4 — ambil mode efektif SEKALI di sini dan teruskan ke
+      // semua jalur (new, existing, edit). Snapshot ini juga yang
+      // dipakai untuk intent dan perbandingan handleCommit.
+      const storeForMode = useComposerStore.getState();
+      const draftForMode = storeForMode.drafts[activeKey];
+      const rawResearchMode: ResearchMode =
+        draftForMode?.researchMode ?? storeForMode.globalResearchMode;
+      // Phase 2 — DeepCombo menyatukan "search"/"dive" menjadi satu
+      // state ON. Untuk submit, ON memetakan ke jalur DeepDive (yang
+      // sudah mencakup pencarian web dan fallback ke quick-search saat
+      // DEEP_DIVE_ENABLED mati di server). OFF tetap OFF. Replay
+      // requestId tetap memakai intent.researchMode aslinya.
+      const effectiveResearchMode: ResearchMode =
+        rawResearchMode === "off" ? "off" : "dive";
+      const effectiveDeepThink: boolean =
+        draftForMode?.deepThink ?? storeForMode.globalDeepThink;
+
       if (isNew && !editOfMessageId) {
-        await submitNewChat(activeKey, combinedText, editOfMessageId);
+        await submitNewChat(
+          activeKey,
+          combinedText,
+          editOfMessageId,
+          effectiveResearchMode,
+          effectiveDeepThink,
+        );
       } else {
         await submitExistingChat(
           activeKey,
           combinedText,
           editOfMessageId,
           transportSessionId as string,
+          effectiveResearchMode,
+          effectiveDeepThink,
         );
       }
     } finally {
@@ -396,9 +433,23 @@ export function Composer({
     }
 
     // Clear draft + intent hanya jika belum ada perubahan pasca-submit.
-    const current = useComposerStore.getState().drafts["new"];
+    const store = useComposerStore.getState();
+    const current = store.drafts["new"];
+    // Phase 4 — snapshot efektif untuk perbandingan.
+    // Phase 2 — bandingkan semantik ON/OFF, bukan string persis:
+    // "search" (legacy) dan "dive" (DeepCombo ON) tampil sama di UI.
+    const normalizeMode = (m: ResearchMode): "on" | "off" =>
+      m === "off" ? "off" : "on";
+    const currentEffectiveMode: ResearchMode =
+      current?.researchMode ?? store.globalResearchMode;
+    const intentMode: ResearchMode =
+      intent.researchMode ??
+      (intent.deepDive ? "dive" : intent.deepResearch ? "search" : "off");
+    const currentEffectiveDeepThink: boolean =
+      current?.deepThink ?? store.globalDeepThink;
+    const intentDeepThink: boolean = intent.deepThink ?? false;
     const unchanged =
-      useComposerStore.getState().userId === intent.userId &&
+      store.userId === intent.userId &&
       !!current &&
       encodeUserTurn({
         text: current.text,
@@ -409,8 +460,8 @@ export function Composer({
       current.attachments.every(
         (a, i) => a.localId === intent.attachments[i]?.localId,
       ) &&
-      Boolean(current.deepResearch) === Boolean(intent.deepResearch) &&
-      Boolean(current.deepThink) === Boolean(intent.deepThink);
+      normalizeMode(currentEffectiveMode) === normalizeMode(intentMode) &&
+      currentEffectiveDeepThink === intentDeepThink;
     if (unchanged) {
       clear("new", { keepServerFiles: true });
     }
@@ -428,6 +479,8 @@ export function Composer({
     activeKey: string,
     encodedText: string,
     editOfMessageId: string | undefined,
+    effectiveResearchMode: ResearchMode,
+    effectiveDeepThink: boolean,
   ): Promise<void> {
     if (!userId) {
       setError(t("composer.errors.generic"));
@@ -473,10 +526,12 @@ export function Composer({
           }));
           if (snapshot.reply) existing.reply = snapshot.reply;
           else delete existing.reply;
-          if (snapshot.deepResearch) existing.deepResearch = true;
-          else delete existing.deepResearch;
-          if (snapshot.deepThink) existing.deepThink = true;
-          else delete existing.deepThink;
+          // Phase 4 — preparing intent boleh di-update dengan mode
+          // efektif terkini (belum dikirim). Sent intent tidak disentuh.
+          existing.researchMode = effectiveResearchMode;
+          delete existing.deepResearch;
+          delete existing.deepDive;
+          existing.deepThink = effectiveDeepThink;
           await savePendingIntent(existing).catch(() => {});
         }
         await sendFromIntent(existing);
@@ -501,8 +556,10 @@ export function Composer({
         size: a.size,
       })),
       ...(snapshot.reply ? { reply: snapshot.reply } : {}),
-      ...(snapshot.deepResearch ? { deepResearch: true } : {}),
-      ...(snapshot.deepThink ? { deepThink: true } : {}),
+      // Phase 4 — simpan mode efektif eksplisit agar retry (termasuk
+      // fase "sending") memakai payload semula untuk requestId ini.
+      researchMode: effectiveResearchMode,
+      deepThink: effectiveDeepThink,
       createdAt: new Date().toISOString(),
     };
     // Intent ditulis SEBELUM request pertama.
@@ -531,6 +588,15 @@ export function Composer({
   ): Promise<void> {
     if (!intent.sessionId) return;
     const activeKey = activeKeyOverride ?? "new";
+
+    if (intent.text.length > MAX_MESSAGE_CHARS) {
+      setError(
+        t("composer.errors.messageTooLong", {
+          limit: messageLimitLabel,
+        }),
+      );
+      return;
+    }
 
     useComposerStore
       .getState()
@@ -592,6 +658,17 @@ export function Composer({
       return;
     }
 
+    // Phase 4 — derive flag dari snapshot intent agar replay (termasuk
+    // fase "sending") memakai payload semula untuk requestId itu,
+    // termasuk override eksplisit off. Intent lama (tanpa researchMode)
+    // dimigrasikan di sini.
+    const intentMode: ResearchMode =
+      intent.researchMode ??
+      (intent.deepDive ? "dive" : intent.deepResearch ? "search" : "off");
+    const intentDeepResearch = intentMode === "search";
+    const intentDeepDive = intentMode === "dive";
+    const intentDeepThink = intent.deepThink ?? false;
+
     let commitTask: Promise<boolean> | undefined;
     setStatus(t("composer.waitingCommit"));
     await send(
@@ -600,10 +677,11 @@ export function Composer({
       attachments,
       undefined,
       editOfMessageId ?? intent.editOfMessageId,
-      intent.deepResearch,
-      intent.deepThink,
+      intentDeepResearch,
+      intentDeepThink,
       {
         requestId: intent.requestId,
+        deepDive: intentDeepDive,
         onUserPersisted: () => {
           commitTask ??= handleCommit(intent).then(() => true, () => false);
         },
@@ -627,7 +705,17 @@ export function Composer({
     encodedText: string,
     editOfMessageId: string | undefined,
     transportSessionId: string,
+    effectiveResearchMode: ResearchMode,
+    effectiveDeepThink: boolean,
   ): Promise<void> {
+    if (encodedText.length > MAX_MESSAGE_CHARS) {
+      setError(
+        t("composer.errors.messageTooLong", {
+          limit: messageLimitLabel,
+        }),
+      );
+      return;
+    }
     useComposerStore.getState().flushPendingUploads(activeKey, transportSessionId);
     const pendingLocal = useComposerStore
       .getState()
@@ -662,7 +750,7 @@ export function Composer({
     const readyAttachments = currentDraft.attachments.filter(
       (a) => a.state === "ready" && a.fileId !== null,
     );
-    const attachments = readyAttachments.map((a) => ({
+    const newUploads = readyAttachments.map((a) => ({
       id: a.fileId as string,
       name: a.name,
       mime: a.mime,
@@ -670,18 +758,83 @@ export function Composer({
       localUrl: a.localUrl,
     }));
 
-    clear(activeKey, { keepServerFiles: true });
+    // Phase 1: gabungkan lampiran asli pesan (kecuali yang sengaja
+    // dilepas via removeOriginalAttachment) dengan upload baru. Lampiran
+    // asli TIDAK di-presign ulang, TIDAK dibuat Blob palsu, dan TIDAK
+    // dihapus dari server saat dilepas — kita hanya tidak menyertakan
+    // ID-nya di attachmentIds sehingga BE men-detach dari pesan.
+    const editCtx = currentDraft.editingContext;
+    const keptOriginal = editCtx
+      ? editCtx.originalAttachments.filter(
+          (a) => !editCtx.removedIds.includes(a.id),
+        )
+      : [];
+    const attachments = [...keptOriginal, ...newUploads];
+
+    // Phase 2 — snapshot submit. Draft TIDAK di-clear sebelum commit
+    // terbukti. send() bisa early return atau menyelesaikan promise
+    // setelah HTTP gagal; kita hanya menghapus isi yang terkirim
+    // setelah `onCommitted` benar-benar dipanggil untuk turn ini.
+    const sessionBefore =
+      useChatStore.getState().bySession[transportSessionId];
+    const messagesSnapshot = sessionBefore?.messages
+      ? [...sessionBefore.messages]
+      : null;
+
+    let committed = false;
+    const onCommitted = (): void => {
+      committed = true;
+    };
+
+    // Phase 2 — `effectiveResearchMode` sudah dinormalisasi oleh
+    // `runSubmit` menjadi "off"|"dive". DeepCombo ON → DeepDive path
+    // (`deepResearch: false, deepDive: true`); OFF → keduanya eksplisit
+    // false agar override regenerate diterima backend.
+    const effectiveDeepResearch = false;
+    const effectiveDeepDive = effectiveResearchMode === "dive";
     await send(
       transportSessionId,
       encodedText,
       attachments,
       undefined,
       editOfMessageId,
-      deepResearch,
-      deepThink,
+      effectiveDeepResearch,
+      effectiveDeepThink,
+      { deepDive: effectiveDeepDive, onCommitted },
     );
 
-    if (editOfMessageId) cancelEdit(transportSessionId);
+    if (committed) {
+      // Bukti commit diterima (live message.start atau pair recovery):
+      // aman menghapus isi yang terkirim + keluar dari mode edit.
+      clear(activeKey, { keepServerFiles: true });
+      if (editOfMessageId) completeEdit(transportSessionId);
+      return;
+    }
+
+    // Definitif gagal sebelum commit (HTTP 4xx, edit ditolak, recovery
+    // timeout tanpa pair). Pulihkan tampilan riwayat/edit dan pertahankan
+    // draft (termasuk blob). Jangan restore bila send lain sudah mulai,
+    // supaya input lebih baru tidak tertimpa.
+    const currentSession =
+      useChatStore.getState().bySession[transportSessionId];
+    const newerSendInFlight = currentSession?.streaming === true;
+    if (!newerSendInFlight && messagesSnapshot) {
+      useChatStore.setState((s) => {
+        const session = s.bySession[transportSessionId];
+        if (!session) return s;
+        return {
+          bySession: {
+            ...s.bySession,
+            [transportSessionId]: {
+              ...session,
+              messages: messagesSnapshot,
+              streaming: false,
+            },
+          },
+        };
+      });
+    }
+    setError(t("composer.errors.generic"));
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -758,12 +911,20 @@ export function Composer({
     (a) => a.state === "failed",
   );
 
+  const editCtxForDisable = savedDraft?.editingContext;
+  const hasKeptOriginalForDisable = editCtxForDisable
+    ? editCtxForDisable.originalAttachments.some(
+        (a) => !editCtxForDisable.removedIds.includes(a.id),
+      )
+    : false;
+
   const isDisabled =
     isStreaming ||
     isPreparing ||
     (!draft.text.trim() &&
       draft.pastedTexts.length === 0 &&
-      draft.attachments.length === 0) ||
+      draft.attachments.length === 0 &&
+      !hasKeptOriginalForDisable) ||
     isUploading ||
     hasFailedAttachment;
 
@@ -815,6 +976,33 @@ export function Composer({
           ))}
         </div>
       )}
+
+      {savedDraft?.editingContext &&
+        (() => {
+          const ctx = savedDraft.editingContext;
+          const kept = ctx.originalAttachments.filter(
+            (a) => !ctx.removedIds.includes(a.id),
+          );
+          if (kept.length === 0) return null;
+          return (
+            <div className="flex flex-wrap gap-2 mb-2">
+              {kept.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2 py-1 text-xs">
+                  <span className="max-w-56 truncate">{a.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeOriginalAttachment(key, a.id)}
+                    className="rounded p-0.5 text-muted hover:bg-surface2 hover:text-ink"
+                    aria-label="Lepas lampiran">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
 
       {draft.attachments.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-2">
@@ -869,17 +1057,24 @@ export function Composer({
           />
 
           <DeepResearchToggle
-            checked={deepResearch}
-            onChange={(checked) => setDraftMode(key, "deepResearch", checked)}
+            label="DeepCombo"
+            description={t("composer.deepComboHint")}
+            icon="globe"
+            tooltipId="composer-deepcombo-hint"
+            checked={researchMode !== "off"}
+            onChange={(on) => setResearchMode(key, on ? "dive" : "off")}
             disabled={isStreaming || isPreparing}
             locale={i18n.language.startsWith("en") ? "en" : "id"}
           />
           <DeepResearchToggle
             label="DeepThink"
             description={t("composer.deepThinkHint")}
+            icon="brain"
+            tooltipId="composer-deepthink-hint"
             checked={deepThink}
-            onChange={(checked) => setDraftMode(key, "deepThink", checked)}
+            onChange={(checked) => setDeepThink(key, checked)}
             disabled={isStreaming || isPreparing}
+            locale={i18n.language.startsWith("en") ? "en" : "id"}
           />
           <div className="flex-1" aria-hidden="true" />
 
