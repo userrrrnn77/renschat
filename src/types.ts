@@ -400,6 +400,97 @@ export interface AttachmentRef {
   localUrl?: string;
 }
 
+// ── Phase 6 — workspace panel ────────────────────────────────────────────
+
+export type WorkspaceStatusKind =
+  | "none"
+  | "active"
+  | "closing"
+  | "closed"
+  | "expired"
+  | "failed";
+
+export interface WorkspaceStatusPayload {
+  enabled: boolean;
+  status: WorkspaceStatusKind;
+  reason:
+    | "idle_ttl"
+    | "hard_ttl"
+    | "user_close"
+    | "user_discard"
+    | "session_deleted"
+    | "logout"
+    | "reaper_orphan"
+    | null;
+  idleExpiresAt: string | null;
+  hardExpiresAt: string | null;
+  closingAt: string | null;
+  closedAt: string | null;
+}
+
+export interface WorkspaceFileEntry {
+  path: string;
+  size: number;
+  revision: string;
+  mtime: string;
+}
+
+export type WorkspaceJobStatus =
+  | "queued"
+  | "running"
+  | "cancelling"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "expired";
+
+export interface WorkspaceJobView {
+  id: string;
+  status: WorkspaceJobStatus;
+  profile: "test" | "typecheck";
+  sessionId: string;
+  workspaceId: string;
+  turnId: string | null;
+  runId: string | null;
+  queuedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  exitCode: number | null;
+  ok: boolean | null;
+  timedOut: boolean;
+  aborted: boolean;
+  truncated: boolean;
+  error: { code: string; message: string } | null;
+}
+
+export interface WorkspaceJobOutputEvent {
+  seq: number;
+  stream: "stdout" | "stderr";
+  text: string;
+  at: string;
+}
+
+export interface WorkspaceJobOutput {
+  status: WorkspaceJobStatus;
+  nextCursor: number;
+  done: boolean;
+  events: WorkspaceJobOutputEvent[];
+}
+
+/** GET /jobs/workspace/:id/reconcile — snapshot final untuk rekonsiliasi activity. */
+export interface WorkspaceJobReconcile {
+  jobId: string;
+  sessionId: string;
+  turnId: string | null;
+  profile: "test" | "typecheck";
+  status: WorkspaceJobStatus;
+  exitCode: number | null;
+  ok: boolean | null;
+  output: string;
+  truncated: boolean;
+  finishedAt: string | null;
+}
+
 export interface ChatMessage {
   receiptOnly?: boolean;
   truncated?: boolean;

@@ -12,6 +12,15 @@ import { cn } from "../../lib/cn";
 
 type LocalUploadState = UploadState | "rejected";
 
+/**
+ * Ambang "stuck": file yang tetap `pending`/`processing` lebih lama dari
+ * ini (per file, dari pertama teramati di state itu) dianggap macet.
+ * UI berhenti polling file tersebut dan menampilkan pesan error yang
+ * jelas. Backend tetap bisa selesai kapan saja; user yang memilih tetap
+ * menunggu bisa hapus lalu upload ulang.
+ */
+const STUCK_TIMEOUT_MS = 90_000;
+
 interface LocalUpload {
   localId: string;
   name: string;
@@ -35,6 +44,9 @@ export function ProjectFilesPanel({
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [deleting, setDeleting] = useState<Record<string, boolean>>({});
+  // Timestamp pertama kali tiap file terlihat di state pending/processing.
+  // Dihapus saat file keluar dari state tersebut.
+  const [firstSeen, setFirstSeen] = useState<Record<string, number>>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const projectRef = useRef(projectId);
 
@@ -64,18 +76,61 @@ export function ProjectFilesPanel({
     return () => ctrl.abort();
   }, [projectId, loadFiles]);
 
+  // Catat kapan tiap file pertama masuk pending/processing. Reset saat
+  // keluar dari state tersebut (ready/failed). Idempoten: hanya update
+  // jika ada perubahan, agar tidak memicu loop render.
   useEffect(() => {
-    const needsPoll = files.some(
-      (file) => file.status === "pending" || file.status === "processing",
-    );
-    if (!needsPoll) return;
+    const now = Date.now();
+    setFirstSeen((prev) => {
+      const next: Record<string, number> = {};
+      let changed = false;
+      for (const file of files) {
+        if (file.status === "pending" || file.status === "processing") {
+          const seen = prev[file.id];
+          next[file.id] = seen ?? now;
+          if (seen === undefined) changed = true;
+        }
+      }
+      if (!changed && Object.keys(prev).length !== Object.keys(next).length) {
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [files]);
+
+  // Polling berhenti ketika semua file busy sudah melewati ambang stuck,
+  // supaya tidak ada loop 2 detik selamanya saat backend benar-benar
+  // macet (worker mati, dsb.). File yang masih dalam batas waktu tetap
+  // dipoll.
+  useEffect(() => {
+    const now = Date.now();
+    const stillUseful = files.some((file) => {
+      if (file.status !== "pending" && file.status !== "processing") {
+        return false;
+      }
+      const seen = firstSeen[file.id];
+      if (seen === undefined) return true; // baru muncul, belum dinilai
+      return now - seen < STUCK_TIMEOUT_MS;
+    });
+    if (!stillUseful) return;
     const timer = setTimeout(() => {
       void loadFiles().catch(() => {});
     }, 2000);
     return () => clearTimeout(timer);
-  }, [files, loadFiles]);
+  }, [files, firstSeen, loadFiles]);
 
+  // Status "failed" untuk orkestrasi parent (mis. tombol simpan nonaktif)
+  // mencakup file macet — user harus tahu ada yang salah, bukan spinner
+  // tanpa akhir. "busy" padam ketika semua file busy sudah macet.
   useEffect(() => {
+    const now = Date.now();
+    const isStuck = (file: ProjectFileMeta): boolean => {
+      if (file.status !== "pending" && file.status !== "processing") {
+        return false;
+      }
+      const seen = firstSeen[file.id];
+      return seen !== undefined && now - seen >= STUCK_TIMEOUT_MS;
+    };
     const busy =
       uploads.some(
         (upload) =>
@@ -84,13 +139,15 @@ export function ProjectFilesPanel({
           upload.state !== "rejected",
       ) ||
       files.some(
-        (file) => file.status === "pending" || file.status === "processing",
+        (file) =>
+          (file.status === "pending" || file.status === "processing") &&
+          !isStuck(file),
       );
     const failed =
       uploads.some((upload) => upload.state === "failed") ||
-      files.some((file) => file.status === "failed");
+      files.some((file) => file.status === "failed" || isStuck(file));
     onStatusChange?.({ busy, failed });
-  }, [files, uploads, onStatusChange]);
+  }, [files, uploads, firstSeen, onStatusChange]);
 
   async function startUpload(
     targetProjectId: string,
@@ -186,17 +243,29 @@ export function ProjectFilesPanel({
     setUploads((prev) => prev.filter((upload) => upload.localId !== localId));
   }
 
+  function isFileStuck(file: ProjectFileMeta): boolean {
+    if (file.status !== "pending" && file.status !== "processing") {
+      return false;
+    }
+    const seen = firstSeen[file.id];
+    return seen !== undefined && Date.now() - seen > STUCK_TIMEOUT_MS;
+  }
+
   function fileStatus(file: ProjectFileMeta) {
     if (file.status === "ready") {
       return file.contextReadable === false
         ? t("projects.files.savedOnly")
         : t("projects.files.status.ready");
     }
-    if (file.status === "processing") {
-      return t("projects.files.status.processing");
-    }
-    if (file.status === "pending") {
-      return t("projects.files.status.pending");
+    if (file.status === "processing" || file.status === "pending") {
+      if (isFileStuck(file)) {
+        return t("projects.files.status.stuck", {
+          defaultValue: "Macet (>90s)",
+        });
+      }
+      return file.status === "processing"
+        ? t("projects.files.status.processing")
+        : t("projects.files.status.pending");
     }
     return t("projects.files.status.failed");
   }
@@ -302,6 +371,14 @@ export function ProjectFilesPanel({
                 </p>
                 {file.status === "failed" && file.error && (
                   <p className="text-xs text-danger">{file.error}</p>
+                )}
+                {isFileStuck(file) && (
+                  <p className="text-xs text-danger">
+                    {t("projects.files.stuckHint", {
+                      defaultValue:
+                        "The file has been stuck for more than 90 seconds. Try deleting it and then re-uploading.",
+                    })}
+                  </p>
                 )}
               </div>
               <button

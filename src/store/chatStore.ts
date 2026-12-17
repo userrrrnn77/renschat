@@ -17,6 +17,8 @@ import type {
 } from "../types";
 import { useSessionsStore } from "./sessionsStore";
 import { useComposerStore } from "./composerStore";
+import { createActivityReconciler } from "../lib/workspaceJobReconcile";
+import { workspaceJobMonitors } from "../lib/workspaceJobMonitors";
 import { decodeUserTurn } from "../lib/userTurn";
 import {
   RECOVERY_BUDGET_MS,
@@ -167,6 +169,7 @@ interface ChatState {
     deepDive?: boolean,
   ) => Promise<void>;
   stop: (id: string) => void;
+  expireClarification: (sessionId: string) => void;
   respond: (
     sessionId: string,
     questionId: string,
@@ -231,6 +234,27 @@ const tickets = new Map<string, Ticket>();
 // persisten (live message.start atau pair recovery). Mencegah callback
 // ganda antara live stream dan recovery, termasuk pada retry idempoten.
 const committedTurns = new Set<string>();
+// Phase 2 — `Last-Event-ID` terakhir per (sessionId, assistantId). Dipakai
+// saat reconnect SSE replay agar server hanya memutar `seq > lastEventId`.
+// Tidak dipersistenkan lintas reload: `recover()` yang ada memakai pair
+// HTTP polling idempoten, jadi state di memori cukup untuk reconnect
+// dalam sesi halaman yang sama. Reload penuh memakai pair recovery.
+const lastEventIds = new Map<string, string>();
+const lastEventKey = (sessionId: string, assistantId: string) =>
+  `${sessionId}:${assistantId}`;
+// Phase 6 — watchdog per (sessionId, questionId) agar pendingClarification
+// dan streaming tidak menggantung bila backend tidak pernah mengirim
+// clarification.resolved/message.end setelah klarifikasi timeout.
+const clarificationWatchdogs = new Map<string, ReturnType<typeof setTimeout>>();
+export function getLastEventId(
+  sessionId: string,
+  assistantId: string,
+): string | undefined {
+  return lastEventIds.get(lastEventKey(sessionId, assistantId));
+}
+export function clearLastEventId(sessionId: string, assistantId: string): void {
+  lastEventIds.delete(lastEventKey(sessionId, assistantId));
+}
 const storageKey = (id: string) => "renschat.turn." + id;
 function ticket(id: string): Ticket | undefined {
   if (tickets.has(id)) return tickets.get(id);
@@ -391,9 +415,7 @@ async function recover(
         const user = history.find((m) => m.role === "user") ?? oldUser;
         if (user) messages.push({ ...user, id: run.userMessageId });
 
-        const historyAssistant = history.find(
-          (m) => m.role === "assistant",
-        );
+        const historyAssistant = history.find((m) => m.role === "assistant");
         const terminalStatus: ChatMessage["status"] =
           run.state === "done"
             ? "done"
@@ -403,12 +425,11 @@ async function recover(
 
         // Snapshot kosong/legacy tidak menghapus teks atau activity live
         // yang sudah diketahui. Pair/run non-kosong tetap kanonik.
-        const knownActivity =
-          historyAssistant?.activity?.length
-            ? historyAssistant.activity
-            : run.activity?.length
-              ? run.activity
-              : oldAssistant?.activity;
+        const knownActivity = historyAssistant?.activity?.length
+          ? historyAssistant.activity
+          : run.activity?.length
+            ? run.activity
+            : oldAssistant?.activity;
         const activityForAssistant =
           knownActivity !== undefined
             ? terminal
@@ -424,7 +445,7 @@ async function recover(
             : undefined;
         const blocksForAssistant = historyAssistant?.blocks?.length
           ? historyAssistant.blocks
-          : oldAssistant?.blocks ?? [];
+          : (oldAssistant?.blocks ?? []);
 
         const assistant: ChatMessage = historyAssistant
           ? {
@@ -432,7 +453,10 @@ async function recover(
               id: run.messageId,
               blocks: blocksForAssistant,
               ...(activityForAssistant !== undefined
-                ? { activity: activityForAssistant, activitySource: "server" as const }
+                ? {
+                    activity: activityForAssistant,
+                    activitySource: "server" as const,
+                  }
                 : {}),
               status: terminal
                 ? historyAssistant.status !== "streaming"
@@ -1045,6 +1069,51 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  expireClarification: (sessionId: string) => {
+    set((s) => {
+      const session = s.bySession[sessionId];
+      if (!session || !session.pendingClarification) return s;
+      // Phase 6 — timer lokal habis (dipanggil `ClarificationCard`
+      // useEffect) harus menghasilkan efek yang sama dengan handler
+      // `clarification.resolved` reason=timeout: clear pending, akhiri
+      // streaming, dan tandai pesan yang masih streaming sebagai
+      // error CLARIFICATION_TIMEOUT. Idempoten; `message.end` yang
+      // datang belakangan menimpa status ke hasil final backend.
+      const nextControllers = { ...s.controllers };
+      delete nextControllers[sessionId];
+      const streamingAssistant = [...session.messages]
+        .reverse()
+        .find((m) => m.role === "assistant" && m.status === "streaming");
+      return {
+        controllers: nextControllers,
+        bySession: {
+          ...s.bySession,
+          [sessionId]: {
+            ...session,
+            streaming: false,
+            phase: null,
+            pendingClarification: null,
+            messages: streamingAssistant
+              ? session.messages.map((m) =>
+                  m.id === streamingAssistant.id
+                    ? {
+                        ...m,
+                        status: "error",
+                        error: {
+                          code: "CLARIFICATION_TIMEOUT",
+                          message:
+                            "Pertanyaan klarifikasi tidak dijawab dalam waktu yang ditentukan.",
+                        },
+                      }
+                    : m,
+                )
+              : session.messages,
+          },
+        },
+      };
+    });
+  },
+
   regenerate: async (
     sessionId,
     messageId,
@@ -1052,6 +1121,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
     deepThink,
     deepDive,
   ) => {
+    // Phase 6 — regenerate belum mendukung requestId/admission ticket
+    // seperti `send()`. Bila koneksi putus di tengah regenerate, tidak
+    // ada receipt yang dapat di-replay; backend menghapus pesan target
+    // sebelum menjalankan turn baru, sehingga turn tidak resumable.
+    // Jalur keluar resmi adalah tombol Regenerate / Coba lagi (error
+    // jaringan ditandai retryable oleh errorMessages.isRetryable) dan
+    // tombol Stop selama stream berjalan. Lihat juga catatan yang sama
+    // di messagesController.regenerateMessage.
     if (get().controllers[sessionId] || messageId.startsWith("tmp-")) return;
     const previous = get().bySession[sessionId]?.messages.at(-1);
     if (!previous || previous.id !== messageId || previous.role !== "assistant")
@@ -1315,7 +1392,109 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 }));
 
+// ── Rekonsiliasi activity workspace_check ──────────────────────────
+const activityReconciler = createActivityReconciler({
+  registry: workspaceJobMonitors,
+  host: {
+    getMessages: (sid) => useChatStore.getState().bySession[sid]?.messages,
+    getRequestId: (sid) => ticket(sid)?.request,
+    patchActivity: (sid, messageId, activityId, update) =>
+      useChatStore.setState((s) => {
+        const session = s.bySession[sid];
+        if (!session) return s;
+        const messages = session.messages.map((m) =>
+          m.id === messageId && m.activity
+            ? { ...m, activity: m.activity.map((a) => (a.id === activityId ? update(a) : a)) }
+            : m,
+        );
+        return { bySession: { ...s.bySession, [sid]: { ...session, messages } } };
+      }),
+    fetchReconcile: (jobId, signal) => api.jobs.workspace.reconcile(jobId, signal),
+  },
+});
+
+useChatStore.subscribe((state, prev) => {
+  if (state.bySession === prev.bySession) return;
+  for (const sid of Object.keys(prev.bySession)) {
+    if (!state.bySession[sid]) activityReconciler.stopSession(sid);
+  }
+  for (const [sid, session] of Object.entries(state.bySession)) {
+    const before = prev.bySession[sid];
+    // Saat streaming, id pesan masih bisa sementara; tunggu turn selesai.
+    if (session.streaming) continue;
+    if (before?.messages === session.messages && !before.streaming) continue;
+    activityReconciler.scan(sid);
+  }
+});
+
 // ── Helpers ────────────────────────────────────────────────────────
+
+function scheduleClarificationWatchdog(
+  set: SetChatState,
+  get: () => ChatState,
+  sessionId: string,
+  assistantId: string,
+  questionId: string,
+  timeoutMs: number,
+): void {
+  const key = `${sessionId}:${questionId}`;
+  const existing = clarificationWatchdogs.get(key);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    clarificationWatchdogs.delete(key);
+    const session = get().bySession[sessionId];
+    if (!session) return;
+    if (session.pendingClarification?.questionId !== questionId) return;
+    // Backend tidak mengakhiri turn setelah klarifikasi timeout. Paksa
+    // selesai agar composer tidak terkunci. Backend masih bisa
+    // mengirim message.end belakangan; handler-nya idempoten.
+    set((s) => {
+      const cur = s.bySession[sessionId];
+      if (!cur) return s;
+      const nextControllers = { ...s.controllers };
+      delete nextControllers[sessionId];
+      return {
+        controllers: nextControllers,
+        bySession: {
+          ...s.bySession,
+          [sessionId]: {
+            ...cur,
+            streaming: false,
+            phase: null,
+            pendingClarification: null,
+            messages: cur.messages.map((m) =>
+              m.id === assistantId && m.status === "streaming"
+                ? {
+                    ...m,
+                    status: "error",
+                    error: {
+                      code: "CLARIFICATION_TIMEOUT",
+                      message:
+                        "Pertanyaan klarifikasi tidak dijawab dan waktu habis. Kirim pesan lagi kapan saja.",
+                    },
+                  }
+                : m,
+            ),
+          },
+        },
+      };
+    });
+  }, timeoutMs + 5000);
+  timer.unref?.();
+  clarificationWatchdogs.set(key, timer);
+}
+
+function clearClarificationWatchdog(
+  sessionId: string,
+  questionId: string,
+): void {
+  const key = `${sessionId}:${questionId}`;
+  const timer = clarificationWatchdogs.get(key);
+  if (timer) {
+    clearTimeout(timer);
+    clarificationWatchdogs.delete(key);
+  }
+}
 
 function finalizeStream(set: SetChatState, sessionId: string): void {
   set((s) => {
@@ -1336,7 +1515,8 @@ function finalizeStream(set: SetChatState, sessionId: string): void {
       m.activity && m.activity.some((a) => a.state === "running")
         ? {
             ...m,
-            activity: closeRunningActivities(m.activity, "stopped") ?? m.activity,
+            activity:
+              closeRunningActivities(m.activity, "stopped") ?? m.activity,
           }
         : m,
     );
@@ -1512,6 +1692,17 @@ async function consumeStream(
       eventCount += 1;
       if (firstEventAt === null) firstEventAt = performance.now();
 
+      // Phase 2 — simpan `Last-Event-ID` per (session, assistant). Saat
+      // reconnect ke replay endpoint, nilai ini dikirim sebagai header
+      // agar server hanya memutar event dengan `seq > lastEventId`.
+      // Live stream tidak membawa `id:`, jadi capture hanya terisi saat
+      // membaca frame replay.
+      if (chunk.lastEventId !== undefined) {
+        lastEventIds.set(
+          lastEventKey(sessionId, assistantIdRef.current),
+          chunk.lastEventId,
+        );
+      }
       if (chunk.event === "message") continue;
       let data: unknown;
       try {
@@ -1560,11 +1751,7 @@ async function consumeStream(
         // Sinyal commit live: setelah rekonsiliasi ID, userMessageId
         // yang valid membuktikan server sudah menyimpan user message.
         // 202 / await send / keberadaan assistant id bukan bukti.
-        if (
-          requestId &&
-          onUserPersisted &&
-          typeof userMessageId === "string"
-        ) {
+        if (requestId && onUserPersisted && typeof userMessageId === "string") {
           const key = `${sessionId}:${requestId}`;
           if (!committedTurns.has(key)) {
             committedTurns.add(key);
@@ -1741,17 +1928,69 @@ function handleEvent(
           },
         },
       }));
+      scheduleClarificationWatchdog(
+        set,
+        get,
+        sessionId,
+        assistantId,
+        payload.questionId as string,
+        payload.timeoutMs as number,
+      );
       return;
     case "clarification.resolved":
-      set((s) => ({
-        bySession: {
-          ...s.bySession,
-          [sessionId]: {
-            ...s.bySession[sessionId],
-            pendingClarification: null,
+      clearClarificationWatchdog(sessionId, payload.questionId as string);
+      set((s) => {
+        const cur = s.bySession[sessionId];
+        if (!cur) return s;
+        const reason = payload.reason as string | undefined;
+        if (reason === "timeout") {
+          // Phase 6 — klarifikasi timeout. Backend tetap akan mengirim
+          // blok penjelasan + `message.end status="done"`, tetapi bila
+          // pesan itu hilang/terlambat, frontend TIDAK boleh stuck
+          // `streaming=true`. Force-close turn di sini; `message.end`
+          // yang datang belakangan menimpa status ke hasil final
+          // (idempoten). Watchdog (`timeout+5s`) tetap ada sebagai
+          // jaring pengaman terakhir.
+          const nextControllers = { ...s.controllers };
+          delete nextControllers[sessionId];
+          return {
+            controllers: nextControllers,
+            bySession: {
+              ...s.bySession,
+              [sessionId]: {
+                ...cur,
+                streaming: false,
+                phase: null,
+                pendingClarification: null,
+                messages: cur.messages.map((m) =>
+                  m.id === assistantId && m.status === "streaming"
+                    ? {
+                        ...m,
+                        status: "error",
+                        error: {
+                          code: "CLARIFICATION_TIMEOUT",
+                          message:
+                            "Pertanyaan klarifikasi tidak dijawab dalam waktu yang ditentukan.",
+                        },
+                      }
+                    : m,
+                ),
+              },
+            },
+          };
+        }
+        // Alasan lain (answered / aborted): hanya clear pending.
+        // Abort/answered ditangani oleh `message.end` / finalizeStream.
+        return {
+          bySession: {
+            ...s.bySession,
+            [sessionId]: {
+              ...cur,
+              pendingClarification: null,
+            },
           },
-        },
-      }));
+        };
+      });
       return;
     case "title":
       useSessionsStore.getState().setTitle(sessionId, payload.title);
@@ -1766,17 +2005,16 @@ function handleEvent(
 
   switch (event) {
     case "activity.upsert": {
-      const incoming =
-        isTurnActivity(payload)
-          ? payload
-          : isTurnActivity((payload as { activity?: unknown }).activity)
-            ? (payload as { activity: TurnActivity }).activity
-            : null;
+      const incoming = isTurnActivity(payload)
+        ? payload
+        : isTurnActivity((payload as { activity?: unknown }).activity)
+          ? (payload as { activity: TurnActivity }).activity
+          : null;
       if (!incoming) return;
 
       // Saat event baru dan lama hadir sekaligus, representasi server
       // menggantikan fallback legacy. Dedupe/terminal-first ditangani merge.
-      const base = msg.activitySource === "server" ? msg.activity ?? [] : [];
+      const base = msg.activitySource === "server" ? (msg.activity ?? []) : [];
       updates = {
         activity: mergeActivityUpdate(base, incoming),
         activitySource: "server",
@@ -1936,6 +2174,30 @@ function handleEvent(
                       ...m,
                       status: payload.status,
                       usage: payload.usage,
+                      ...(payload.status === "error" && !m.error
+                        ? {
+                            // Phase 6 — turn selesai dengan status error
+                            // tetapi tidak ada event `error` sebelumnya.
+                            // Baca payload.error/code/message bila ada
+                            // (forward compatible), fall back ke
+                            // STREAM_ERROR agar UI punya penjelasan.
+                            error: {
+                              code:
+                                (payload.code as string | undefined) ??
+                                (payload.error as { code?: string } | undefined)
+                                  ?.code ??
+                                "STREAM_ERROR",
+                              message:
+                                (payload.message as string | undefined) ??
+                                (
+                                  payload.error as
+                                    | { message?: string }
+                                    | undefined
+                                )?.message ??
+                                "Jawaban gagal diproses.",
+                            },
+                          }
+                        : {}),
                       webSources:
                         payload.webSources === undefined
                           ? m.webSources

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useSessionsStore } from "../store/sessionsStore";
 import { useChatStore } from "../store/chatStore";
 import { MessageList } from "../components/chat/MessageList";
+import { WorkspacePanel } from "../components/chat/WorkspacePanel";
 import { Composer } from "../components/composer/Composer";
 import { EmptyState, StarterPrompts } from "../components/chat/EmptyState";
 import { useFileDrop } from "../hooks/useFileDrop";
@@ -28,6 +29,9 @@ export function ChatPage() {
   const addFiles = useComposerStore((s) => s.addFiles);
 
   const sessionId = id ?? "new";
+  const projectId = useSessionsStore(
+    (s) => s.items.find((item) => item.id === id)?.projectId,
+  );
 
   const showWelcome = useChatStore((s) => {
     if (!id) return true;
@@ -60,25 +64,30 @@ export function ChatPage() {
   const composer = <Composer sessionId={sessionId} isNew={!id} />;
 
   return (
-    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-      <DropOverlay isVisible={isDragging} />
+    <div className="flex min-h-0 min-w-0 flex-1">
+      <main className="relative flex min-h-0 min-w-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <DropOverlay isVisible={isDragging} />
 
-      {showWelcome ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-6">
-          <section className="mx-auto my-auto grid w-full max-w-3xl gap-5 py-8 md:gap-6 md:py-14">
-            <EmptyState />
-            {composer}
-            <StarterPrompts sessionId={sessionId} />
-          </section>
+          {showWelcome ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 sm:px-6">
+              <section className="mx-auto my-auto grid w-full max-w-3xl gap-5 py-8 md:gap-6 md:py-14">
+                <EmptyState />
+                {composer}
+                <StarterPrompts sessionId={sessionId} />
+              </section>
+            </div>
+          ) : (
+            <>
+              <MessageList key={sessionId} sessionId={sessionId} />
+              <div className="shrink-0 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+                {composer}
+              </div>
+            </>
+          )}
         </div>
-      ) : (
-        <>
-          <MessageList key={sessionId} sessionId={sessionId} />
-          <div className="shrink-0 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-            {composer}
-          </div>
-        </>
-      )}
-    </main>
+      </main>
+          {id && <WorkspacePanel key={id} sessionId={id} projectId={projectId} />}
+    </div>
   );
 }

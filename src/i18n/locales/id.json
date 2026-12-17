@@ -10,7 +10,7 @@
       "found": "Ditemukan"
     }
   },
-    "projects": {
+  "projects": {
     "title": "Proyek",
     "none": "Tanpa proyek",
     "create": "Buat proyek",
@@ -339,7 +339,8 @@
     "assetExpired": "Media ini sudah kedaluwarsa dan tidak bisa dipulihkan.",
     "busy": "Server sedang sibuk memproses permintaan lain. Coba lagi sebentar lagi.",
     "entitlementRequired": "Fitur ini memerlukan akses tambahan.",
-    "quotaTokens": "Kuota token harian habis. Coba lagi setelah pergantian hari UTC."
+    "quotaTokens": "Kuota token harian habis. Coba lagi setelah pergantian hari UTC.",
+    "providerTimeout": "Penyedia AI belum merespons. Coba lagi beberapa saat lagi."
   },
   "feedback": {
     "ariaUp": "Beri rating positif",
@@ -759,5 +760,56 @@
       "backupNote": "Backup internal disimpan {{days}} hari sebelum dihapus permanen."
     },
     "error": "Gagal memproses penghapusan akun."
+  },
+  "workspace": {
+    "title": "Workspace",
+    "loading": "Memuat workspace…",
+    "empty": "Belum ada file di workspace. Jalankan tool atau kirim permintaan yang mengubah kode.",
+    "runTest": "Test",
+    "runTypecheck": "Typecheck",
+    "stop": "Stop",
+    "discard": "Discard",
+    "present": "Present",
+    "saveToProject": "Save to Project",
+    "exportZip": "Export ZIP",
+    "selectFile": "Pilih {{name}}",
+    "selected": "{{count}} dipilih",
+    "presented": "Ditampilkan: {{path}}",
+    "expiresIn": "expired dalam {{time}}",
+    "cancellingHint": "Menunggu worker mengonfirmasi pembatalan…",
+    "retry": "Coba lagi",
+    "filesLoadError": "Daftar file gagal dimuat. File yang tampil mungkin belum terbaru.",
+    "statusSync": "Status workspace tidak dapat diperbarui. Waktu kedaluwarsa yang tampil bisa tertinggal.",
+    "jobSync": {
+      "hydrate": "Status akhir sudah diketahui, tetapi detail job gagal disinkronkan.",
+      "output": "Output job gagal dimuat.",
+      "transient": "Sinkronisasi terhenti setelah beberapa percobaan. Status job belum dapat dipastikan.",
+      "notFound": "Job tidak ditemukan di server.",
+      "auth": "Tidak berwenang membaca job ini. Masuk lagi lalu coba kembali.",
+      "request": "Server menolak permintaan sinkronisasi job.",
+      "retrying": "Sinkronisasi terganggu, mencoba lagi ({{count}})…"
+    },
+    "status": {
+      "none": "Belum ada workspace",
+      "active": "Aktif",
+      "closing": "Menutup",
+      "closed": "Ditutup",
+      "expiredHard": "Kedaluwarsa (hard TTL)",
+      "expiredIdle": "Kedaluwarsa (idle)",
+      "failed": "Gagal",
+      "unknown": "Status tidak diketahui"
+    },
+    "job": {
+      "queued": "Menunggu antrean",
+      "running": "Berjalan",
+      "cancelling": "Membatalkan",
+      "cancelled": "Dibatalkan",
+      "expired": "Kedaluwarsa",
+      "timeout": "Timeout",
+      "dockerUnavailable": "Docker tidak tersedia",
+      "quota": "Kuota penuh",
+      "failed": "Gagal",
+      "succeeded": "Berhasil"
+    }
   }
 }

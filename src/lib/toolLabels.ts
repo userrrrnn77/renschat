@@ -14,6 +14,15 @@ export type ToolCategory =
   | "ui"
   | "web"
   | "command"
+  | "workspace_write"
+  | "workspace_read"
+  | "workspace_run"
+  | "workspace_list"
+  | "workspace_diff"
+  | "workspace_import"
+  | "workspace_publish"
+  | "workspace_save"
+  | "workspace_export"
   | "generic";
 
 export type ToolActionStatus = "running" | "done" | "error" | "stopped";
@@ -34,6 +43,16 @@ const CATEGORY_BY_TOOL: Record<string, ToolCategory> = {
   render_choices: "ui",
   web_scrape: "web",
   run_command: "command",
+  workspace_write: "workspace_write",
+  workspace_read: "workspace_read",
+  workspace_check: "workspace_run",
+  workspace_list: "workspace_list",
+  workspace_diff: "workspace_diff",
+  workspace_import: "workspace_import",
+  workspace_publish: "workspace_publish",
+  workspace_save_to_project: "workspace_save",
+  workspace_export_zip: "workspace_export",
+  workspace_patch: "workspace_write",
 };
 
 export function getToolCategory(name: string): ToolCategory {
@@ -48,65 +67,119 @@ interface LabelPair {
 }
 
 const ID_LABELS: Record<ToolCategory, LabelPair> = {
+  workspace_write: {
+    running: "Menulis {{subject}}…",
+    done: "Menulis {{subject}}",
+    error: "Gagal menulis {{subject}}",
+    stopped: "Penulisan {{subject}} dihentikan",
+  },
+  workspace_read: {
+    running: "Membaca {{subject}}…",
+    done: "Membaca {{subject}}",
+    error: "Gagal membaca {{subject}}",
+    stopped: "Pembacaan {{subject}} dihentikan",
+  },
+  workspace_run: {
+    running: "Menjalankan {{subject}}…",
+    done: "Menjalankan {{subject}}",
+    error: "Gagal menjalankan {{subject}}",
+    stopped: "Perintah {{subject}} dihentikan",
+  },
+  workspace_list: {
+    running: "Membuka {{subject}}…",
+    done: "Membuka {{subject}}",
+    error: "Gagal membuka {{subject}}",
+    stopped: "Pembukaan {{subject}} dihentikan",
+  },
+  workspace_diff: {
+    running: "Memeriksa {{subject}}…",
+    done: "Memeriksa {{subject}}",
+    error: "Gagal memeriksa {{subject}}",
+    stopped: "Pemeriksaan {{subject}} dihentikan",
+  },
+  workspace_import: {
+    running: "Mengimpor {{subject}}…",
+    done: "Mengimpor {{subject}}",
+    error: "Gagal mengimpor {{subject}}",
+    stopped: "Impor {{subject}} dihentikan",
+  },
+  workspace_publish: {
+    running: "Menyajikan {{subject}}…",
+    done: "Menyajikan {{subject}}",
+    error: "Gagal menyajikan {{subject}}",
+    stopped: "Penyajian {{subject}} dihentikan",
+  },
+  workspace_save: {
+    running: "Menyimpan {{subject}} ke proyek…",
+    done: "Menyimpan {{subject}} ke proyek",
+    error: "Gagal menyimpan {{subject}} ke proyek",
+    stopped: "Penyimpanan {{subject}} dihentikan",
+  },
+  workspace_export: {
+    running: "Mengekspor {{subject}}…",
+    done: "Mengekspor {{subject}}",
+    error: "Gagal mengekspor {{subject}}",
+    stopped: "Ekspor {{subject}} dihentikan",
+  },
   image: {
-    running: "Sedang membuat gambar…",
-    done: "Gambar selesai dibuat",
-    error: "Gagal membuat gambar",
-    stopped: "Pembuatan gambar dihentikan",
+    running: "Sedang membuat {{subject}}…",
+    done: "Membuat {{subject}}",
+    error: "Gagal membuat {{subject}}",
+    stopped: "Pembuatan {{subject}} dihentikan",
   },
   video: {
-    running: "Sedang membuat video…",
-    done: "Video selesai dibuat",
-    error: "Gagal membuat video",
-    stopped: "Pembuatan video dihentikan",
+    running: "Sedang membuat {{subject}}…",
+    done: "Membuat {{subject}}",
+    error: "Gagal membuat {{subject}}",
+    stopped: "Pembuatan {{subject}} dihentikan",
   },
   search: {
-    running: "Sedang mencari informasi…",
-    done: "Pencarian selesai",
-    error: "Pencarian gagal",
-    stopped: "Pencarian dihentikan",
+    running: "Mencari {{subject}}…",
+    done: "Mencari {{subject}}",
+    error: "Gagal mencari {{subject}}",
+    stopped: "Pencarian {{subject}} dihentikan",
   },
   attachment_search: {
-    running: "Mencari di lampiran…",
-    done: "Pencarian di lampiran selesai",
-    error: "Gagal mencari di lampiran",
-    stopped: "Pencarian di lampiran dihentikan",
+    running: "Mencari {{subject}} di lampiran…",
+    done: "Mencari {{subject}} di lampiran",
+    error: "Gagal mencari {{subject}} di lampiran",
+    stopped: "Pencarian {{subject}} dihentikan",
   },
   attachment_read: {
-    running: "Membaca lampiran…",
-    done: "Lampiran selesai dibaca",
-    error: "Gagal membaca lampiran",
-    stopped: "Pembacaan lampiran dihentikan",
+    running: "Membaca lampiran {{subject}}…",
+    done: "Membaca lampiran {{subject}}",
+    error: "Gagal membaca lampiran {{subject}}",
+    stopped: "Pembacaan lampiran {{subject}} dihentikan",
   },
   pdf: {
-    running: "Menyiapkan PDF…",
-    done: "PDF siap",
-    error: "Gagal menyiapkan PDF",
-    stopped: "Penyiapan PDF dihentikan",
+    running: "Menyiapkan {{subject}}…",
+    done: "Menyiapkan {{subject}}",
+    error: "Gagal menyiapkan {{subject}}",
+    stopped: "Penyiapan {{subject}} dihentikan",
   },
   image_read: {
-    running: "Memeriksa gambar…",
-    done: "Pemeriksaan gambar selesai",
-    error: "Gagal memeriksa gambar",
-    stopped: "Pemeriksaan gambar dihentikan",
+    running: "Memeriksa {{subject}}…",
+    done: "Memeriksa {{subject}}",
+    error: "Gagal memeriksa {{subject}}",
+    stopped: "Pemeriksaan {{subject}} dihentikan",
   },
   file: {
-    running: "Menyiapkan file…",
-    done: "File siap",
-    error: "Gagal menyiapkan file",
-    stopped: "Penyiapan file dihentikan",
+    running: "Menyiapkan {{subject}}…",
+    done: "Menyiapkan {{subject}}",
+    error: "Gagal menyiapkan {{subject}}",
+    stopped: "Penyiapan {{subject}} dihentikan",
   },
   ui: {
-    running: "Menyusun tampilan…",
-    done: "Tampilan siap",
-    error: "Gagal menyusun tampilan",
-    stopped: "Penyusunan tampilan dihentikan",
+    running: "Menyusun {{subject}}…",
+    done: "Menyusun {{subject}}",
+    error: "Gagal menyusun {{subject}}",
+    stopped: "Penyusunan {{subject}} dihentikan",
   },
   web: {
-    running: "Membaca halaman…",
-    done: "Halaman selesai dibaca",
-    error: "Gagal membaca halaman",
-    stopped: "Pembacaan halaman dihentikan",
+    running: "Membaca {{subject}}…",
+    done: "Membaca {{subject}}",
+    error: "Gagal membaca {{subject}}",
+    stopped: "Pembacaan {{subject}} dihentikan",
   },
   command: {
     running: "Memproses…",
@@ -123,64 +196,118 @@ const ID_LABELS: Record<ToolCategory, LabelPair> = {
 };
 
 const EN_LABELS: Record<ToolCategory, LabelPair> = {
+  workspace_write: {
+    running: "Writing {{subject}}…",
+    done: "Writing {{subject}}",
+    error: "Failed to write {{subject}}",
+    stopped: "Stopped writing {{subject}}",
+  },
+  workspace_read: {
+    running: "Reading {{subject}}…",
+    done: "Reading {{subject}}",
+    error: "Failed to read {{subject}}",
+    stopped: "Stopped reading {{subject}}",
+  },
+  workspace_run: {
+    running: "Running {{subject}}…",
+    done: "Running {{subject}}",
+    error: "Failed to run {{subject}}",
+    stopped: "Stopped {{subject}}",
+  },
+  workspace_list: {
+    running: "Listing {{subject}}…",
+    done: "Listing {{subject}}",
+    error: "Failed to list {{subject}}",
+    stopped: "Stopped listing {{subject}}",
+  },
+  workspace_diff: {
+    running: "Comparing {{subject}}…",
+    done: "Comparing {{subject}}",
+    error: "Failed to compare {{subject}}",
+    stopped: "Stopped comparing {{subject}}",
+  },
+  workspace_import: {
+    running: "Importing {{subject}}…",
+    done: "Importing {{subject}}",
+    error: "Failed to import {{subject}}",
+    stopped: "Stopped importing {{subject}}",
+  },
+  workspace_publish: {
+    running: "Publishing {{subject}}…",
+    done: "Publishing {{subject}}",
+    error: "Failed to publish {{subject}}",
+    stopped: "Stopped publishing {{subject}}",
+  },
+  workspace_save: {
+    running: "Saving {{subject}} to project…",
+    done: "Saving {{subject}} to project",
+    error: "Failed to save {{subject}} to project",
+    stopped: "Stopped saving {{subject}}",
+  },
+  workspace_export: {
+    running: "Exporting {{subject}}…",
+    done: "Exporting {{subject}}",
+    error: "Failed to export {{subject}}",
+    stopped: "Stopped exporting {{subject}}",
+  },
   image: {
-    running: "Creating an image…",
-    done: "Image created",
-    error: "Failed to create image",
+    running: "Creating {{subject}}…",
+    done: "Creating {{subject}}",
+    error: "Failed to create {{subject}}",
     stopped: "Image creation stopped",
   },
   video: {
-    running: "Creating a video…",
-    done: "Video created",
-    error: "Failed to create video",
+    running: "Creating {{subject}}…",
+    done: "Creating {{subject}}",
+    error: "Failed to create {{subject}}",
     stopped: "Video creation stopped",
   },
   search: {
-    running: "Looking that up…",
-    done: "Lookup complete",
-    error: "Lookup failed",
-    stopped: "Lookup stopped",
+    running: "Searching for {{subject}}…",
+    done: "Searching for {{subject}}",
+    error: "Failed to search for {{subject}}",
+    stopped: "Search stopped",
   },
   attachment_search: {
-    running: "Searching attachments…",
-    done: "Attachment search complete",
-    error: "Failed to search attachments",
+    running: "Searching {{subject}} in attachments…",
+    done: "Searching {{subject}} in attachments",
+    error: "Failed to search {{subject}} in attachments",
     stopped: "Attachment search stopped",
   },
   attachment_read: {
-    running: "Reading the attachment…",
-    done: "Attachment read",
-    error: "Failed to read attachment",
+    running: "Reading attachment {{subject}}…",
+    done: "Reading attachment {{subject}}",
+    error: "Failed to read attachment {{subject}}",
     stopped: "Attachment reading stopped",
   },
   pdf: {
-    running: "Preparing the PDF…",
-    done: "PDF ready",
-    error: "Failed to prepare PDF",
+    running: "Preparing {{subject}}…",
+    done: "Preparing {{subject}}",
+    error: "Failed to prepare {{subject}}",
     stopped: "PDF preparation stopped",
   },
   image_read: {
-    running: "Inspecting the image…",
-    done: "Image inspected",
-    error: "Failed to inspect image",
+    running: "Inspecting {{subject}}…",
+    done: "Inspecting {{subject}}",
+    error: "Failed to inspect {{subject}}",
     stopped: "Image inspection stopped",
   },
   file: {
-    running: "Preparing the file…",
-    done: "File ready",
-    error: "Failed to prepare file",
+    running: "Preparing {{subject}}…",
+    done: "Preparing {{subject}}",
+    error: "Failed to prepare {{subject}}",
     stopped: "File preparation stopped",
   },
   ui: {
-    running: "Building the view…",
-    done: "View ready",
-    error: "Failed to build view",
+    running: "Building {{subject}}…",
+    done: "Building {{subject}}",
+    error: "Failed to build {{subject}}",
     stopped: "View build stopped",
   },
   web: {
-    running: "Reading the page…",
-    done: "Page read",
-    error: "Failed to read page",
+    running: "Reading {{subject}}…",
+    done: "Reading {{subject}}",
+    error: "Failed to read {{subject}}",
     stopped: "Page reading stopped",
   },
   command: {
@@ -195,6 +322,34 @@ const EN_LABELS: Record<ToolCategory, LabelPair> = {
     error: "Processing failed",
     stopped: "Processing stopped",
   },
+};
+
+/**
+ * Fallback noun used when a step has no `subject` — replaces `{{subject}}`
+ * so labels like "Menulis {{subject}}" become "Menulis file".
+ */
+const DEFAULT_SUBJECT: Record<ToolCategory, { id: string; en: string }> = {
+  workspace_write: { id: "file", en: "file" },
+  workspace_read: { id: "file", en: "file" },
+  workspace_run: { id: "perintah", en: "command" },
+  workspace_list: { id: "daftar file", en: "file list" },
+  workspace_diff: { id: "perubahan", en: "changes" },
+  workspace_import: { id: "file", en: "file" },
+  workspace_publish: { id: "file", en: "file" },
+  workspace_save: { id: "file", en: "file" },
+  workspace_export: { id: "ZIP", en: "ZIP" },
+  image: { id: "gambar", en: "image" },
+  video: { id: "video", en: "video" },
+  search: { id: "informasi", en: "information" },
+  attachment_search: { id: "lampiran", en: "attachments" },
+  attachment_read: { id: "lampiran", en: "attachment" },
+  pdf: { id: "PDF", en: "PDF" },
+  image_read: { id: "gambar", en: "image" },
+  file: { id: "file", en: "file" },
+  ui: { id: "tampilan", en: "view" },
+  web: { id: "halaman", en: "page" },
+  command: { id: "perintah", en: "command" },
+  generic: { id: "proses", en: "process" },
 };
 
 const COUNT_LABELS: Record<
@@ -224,6 +379,15 @@ const COUNT_LABELS: Record<
   ui: { id: "tampilan", en: "view", enPlural: "views" },
   web: { id: "halaman", en: "page", enPlural: "pages" },
   command: { id: "perintah", en: "command", enPlural: "commands" },
+  workspace_write: { id: "penulisan file", en: "file write", enPlural: "file writes" },
+  workspace_read: { id: "pembacaan file", en: "file read", enPlural: "file reads" },
+  workspace_run: { id: "perintah", en: "command", enPlural: "commands" },
+  workspace_list: { id: "daftar file", en: "file listing", enPlural: "file listings" },
+  workspace_diff: { id: "perbandingan", en: "comparison", enPlural: "comparisons" },
+  workspace_import: { id: "impor", en: "import", enPlural: "imports" },
+  workspace_publish: { id: "penyajian file", en: "file presentation", enPlural: "file presentations" },
+  workspace_save: { id: "penyimpanan ke proyek", en: "project save", enPlural: "project saves" },
+  workspace_export: { id: "ekspor", en: "export", enPlural: "exports" },
   generic: { id: "proses", en: "action", enPlural: "actions" },
 };
 
@@ -264,12 +428,15 @@ export function getToolActionLabel(
   name: string,
   status: ToolActionStatus,
   language: string | undefined,
+  subject?: string,
 ): string {
   const category = getToolCategory(name);
-  const table = language?.toLowerCase().startsWith("en")
-    ? EN_LABELS
-    : ID_LABELS;
-  return table[category][status];
+  const english = Boolean(language?.toLowerCase().startsWith("en"));
+  const table = english ? EN_LABELS : ID_LABELS;
+  const text = table[category][status];
+  const fallback = DEFAULT_SUBJECT[category];
+  const target = subject?.trim() || (english ? fallback.en : fallback.id);
+  return text.replace(/\{\{subject\}\}/g, target);
 }
 
 export function getToolCategoryCountLabel(

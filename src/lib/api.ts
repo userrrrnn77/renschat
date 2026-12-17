@@ -12,6 +12,11 @@ import type {
   ServerMessage,
   SessionItem,
   UsageReport,
+  WorkspaceFileEntry,
+  WorkspaceJobOutput,
+  WorkspaceJobReconcile,
+  WorkspaceJobView,
+  WorkspaceStatusPayload,
 } from "../types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
@@ -569,6 +574,101 @@ export const api = {
   },
   jobs: {
     get: (id: string) => fetchApi<JobInfo>(`/jobs/${id}`),
+    workspace: {
+      enqueue: (
+        sessionId: string,
+        profile: "test" | "typecheck",
+        signal?: AbortSignal,
+      ) =>
+        fetchApi<WorkspaceJobView>("/jobs/workspace", {
+          method: "POST",
+          body: JSON.stringify({ sessionId, profile }),
+          ...(signal !== undefined ? { signal } : {}),
+        }),
+      get: (jobId: string, signal?: AbortSignal) =>
+        fetchApi<WorkspaceJobView>(
+          `/jobs/workspace/${jobId}`,
+          signal ? { signal } : undefined,
+        ),
+      cancel: (jobId: string, signal?: AbortSignal) =>
+        fetchApi<WorkspaceJobView>(`/jobs/workspace/${jobId}/cancel`, {
+          method: "POST",
+          ...(signal !== undefined ? { signal } : {}),
+        }),
+      reconcile: (jobId: string, signal?: AbortSignal) =>
+        fetchApi<WorkspaceJobReconcile>(
+          `/jobs/workspace/${jobId}/reconcile`,
+          signal ? { signal } : undefined,
+        ),
+      output: (jobId: string, cursor: number, signal?: AbortSignal) =>
+        fetchApi<WorkspaceJobOutput>(
+          `/jobs/workspace/${jobId}/output?cursor=${cursor}`,
+          signal ? { signal } : undefined,
+        ),
+    },
+  },
+  workspaces: {
+    status: (sessionId: string, signal?: AbortSignal) =>
+      fetchApi<WorkspaceStatusPayload>(
+        `/workspaces/${sessionId}/status`,
+        signal ? { signal } : undefined,
+      ),
+    files: (sessionId: string, signal?: AbortSignal) =>
+      fetchApi<{
+        items: WorkspaceFileEntry[];
+        workspaceStatus: WorkspaceStatusPayload;
+      }>(`/workspaces/${sessionId}/files`, signal ? { signal } : undefined),
+    jobs: (sessionId: string, signal?: AbortSignal) =>
+      fetchApi<{ items: WorkspaceJobView[] }>(
+        `/workspaces/${sessionId}/jobs`,
+        signal ? { signal } : undefined,
+      ),
+    publish: (
+      sessionId: string,
+      paths: Array<{ path: string; name?: string; expectedRevision?: string }>,
+      signal?: AbortSignal,
+    ) =>
+      fetchApi<{
+        results: Array<{
+          fileId: string;
+          name: string;
+          version: number;
+          size: number;
+          reused: boolean;
+          sourcePath: string;
+        }>;
+        errors: Array<{ path: string; code: string; message: string }>;
+      }>(`/workspaces/${sessionId}/publish`, {
+        method: "POST",
+        body: JSON.stringify({ paths }),
+        ...(signal !== undefined ? { signal } : {}),
+      }),
+    saveToProject: (
+      sessionId: string,
+      body: { fileId: string; projectId: string; name?: string },
+      signal?: AbortSignal,
+    ) =>
+      fetchApi<{
+        fileId: string;
+        projectId: string;
+        name: string;
+        version: number;
+        size: number;
+        reused: boolean;
+      }>(`/workspaces/${sessionId}/save-to-project`, {
+        method: "POST",
+        body: JSON.stringify(body),
+        ...(signal !== undefined ? { signal } : {}),
+      }),
+    discard: (sessionId: string, signal?: AbortSignal) =>
+      fetchApi<void>(`/workspaces/${sessionId}/discard`, {
+        method: "POST",
+        ...(signal !== undefined ? { signal } : {}),
+      }),
+    exportZipUrl: (sessionId: string, fileIds: string[]) => {
+      const ids = fileIds.map(encodeURIComponent).join(",");
+      return `${API_BASE}/api/workspaces/${sessionId}/export.zip?ids=${ids}`;
+    },
   },
   feedback: {
     /** GET per message. Auth-scoped; user lain 404. */

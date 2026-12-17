@@ -94,6 +94,15 @@ function Question({
 
   const expired = remainingMs <= 0;
 
+  // Phase 6 — saat timer lokal habis, proaktif minta store membuang
+  // klarifikasi ini agar composer bisa dipakai begitu message.end
+  // datang. Backend juga kini mengirim clarification.resolved dengan
+  // reason "timeout"; ini hanya mempercepat hilangnya kartu.
+  useEffect(() => {
+    if (!expired) return;
+    useChatStore.getState().expireClarification(sessionId);
+  }, [expired, sessionId]);
+
   const handleSubmit = async (answer: string[]): Promise<void> => {
     if (submitting || expired || answer.length === 0) return;
     setSubmitting(true);

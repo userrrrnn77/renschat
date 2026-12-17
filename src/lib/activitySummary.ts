@@ -8,7 +8,11 @@ import {
   type ToolActionStatus,
   type ToolCategory,
 } from "./toolLabels";
-import { isTerminalActivity, type TurnActivity } from "./turnActivity";
+import {
+  getActivityDetail,
+  isTerminalActivity,
+  type TurnActivity,
+} from "./turnActivity";
 
 export type ActivitySummaryStatus =
   | "running"
@@ -28,6 +32,7 @@ export interface ActivityDetailSummary {
   label: string;
   state: TurnActivity["state"];
   durationMs?: number;
+  detail?: TurnActivity["detail"];
 }
 
 export interface ActivityGroupSummary {
@@ -148,13 +153,16 @@ export function buildActivityGroupSummary(
     status = aggregateStatus(tools.map((entry) => entry.state));
 
     for (const tool of tools) {
+      const meta = getActivityDetail(tool);
       details.push({
         id: tool.id,
         label: getToolActionLabel(
           tool.toolName ?? "",
           toToolStatus(tool.state),
           language,
+          meta?.subject || meta?.command,
         ),
+        ...(meta ? { detail: meta } : {}),
         state: tool.state,
         durationMs: tool.durationMs,
       });

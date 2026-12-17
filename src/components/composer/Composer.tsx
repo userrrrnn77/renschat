@@ -341,20 +341,14 @@ export function Composer({
         return;
       }
 
-      // Phase 4 — ambil mode efektif SEKALI di sini dan teruskan ke
-      // semua jalur (new, existing, edit). Snapshot ini juga yang
-      // dipakai untuk intent dan perbandingan handleCommit.
+      // Phase 5 — teruskan mode riset apa adanya ke payload backend:
+      // "search" -> deepResearch, "dive" -> deepDive, "off" -> keduanya
+      // false. Jangan menormalkan "search" menjadi "dive"; toggle Search
+      // harus memakai field deepResearch yang sudah ada.
       const storeForMode = useComposerStore.getState();
       const draftForMode = storeForMode.drafts[activeKey];
-      const rawResearchMode: ResearchMode =
-        draftForMode?.researchMode ?? storeForMode.globalResearchMode;
-      // Phase 2 — DeepCombo menyatukan "search"/"dive" menjadi satu
-      // state ON. Untuk submit, ON memetakan ke jalur DeepDive (yang
-      // sudah mencakup pencarian web dan fallback ke quick-search saat
-      // DEEP_DIVE_ENABLED mati di server). OFF tetap OFF. Replay
-      // requestId tetap memakai intent.researchMode aslinya.
       const effectiveResearchMode: ResearchMode =
-        rawResearchMode === "off" ? "off" : "dive";
+        draftForMode?.researchMode ?? storeForMode.globalResearchMode;
       const effectiveDeepThink: boolean =
         draftForMode?.deepThink ?? storeForMode.globalDeepThink;
 
@@ -786,11 +780,10 @@ export function Composer({
       committed = true;
     };
 
-    // Phase 2 — `effectiveResearchMode` sudah dinormalisasi oleh
-    // `runSubmit` menjadi "off"|"dive". DeepCombo ON → DeepDive path
-    // (`deepResearch: false, deepDive: true`); OFF → keduanya eksplisit
-    // false agar override regenerate diterima backend.
-    const effectiveDeepResearch = false;
+    // Phase 5 — petakan mode riset ke payload backend yang sudah ada.
+    // "search" -> deepResearch: true, "dive" -> deepDive: true, "off" ->
+    // keduanya eksplisit false agar override regenerate diterima backend.
+    const effectiveDeepResearch = effectiveResearchMode === "search";
     const effectiveDeepDive = effectiveResearchMode === "dive";
     await send(
       transportSessionId,
@@ -1057,12 +1050,12 @@ export function Composer({
           />
 
           <DeepResearchToggle
-            label="DeepCombo"
+            label="Search"
             description={t("composer.deepComboHint")}
             icon="globe"
             tooltipId="composer-deepcombo-hint"
             checked={researchMode !== "off"}
-            onChange={(on) => setResearchMode(key, on ? "dive" : "off")}
+            onChange={(on) => setResearchMode(key, on ? "search" : "off")}
             disabled={isStreaming || isPreparing}
             locale={i18n.language.startsWith("en") ? "en" : "id"}
           />

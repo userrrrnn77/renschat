@@ -110,19 +110,32 @@ export function findUnifiedFileActivity(
   items: TurnRenderItem[],
   fileCards: FileCard[],
 ): Set<string> {
-  const anchors = new Set(fileCards.map((card) => card.index));
-  const unified = new Set<string>();
+  // Phase 5 — group file-producing tool activities by anchor. Hiding a
+  // row is only safe when there is exactly one tool at that anchor:
+  // two `create_file` calls producing two cards must stay distinguishable
+  // ("Menulis sum.ts" vs "Menulis utils.ts"), so we do NOT hide them.
+  const anchorsWithCards = new Set(fileCards.map((card) => card.index));
+
+  const toolsByAnchor = new Map<number, string[]>();
   for (const item of items) {
     if (item.kind !== "activity") continue;
     const activity = item.activity;
     if (activity.kind !== "tool") continue;
     if (!isFileProducingTool(activity.toolName)) continue;
-    // Phase 2: only hide the row when the file-producing tool has SUCCEEDED
-    // and the card is already visible at the same anchor. Running rows still
-    // surface "preparing file"; failed rows still surface the failure.
     if (activity.state !== "done") continue;
-    if (!anchors.has(activity.beforeIndex)) continue;
-    unified.add(activity.id);
+    const list = toolsByAnchor.get(activity.beforeIndex) ?? [];
+    list.push(activity.id);
+    toolsByAnchor.set(activity.beforeIndex, list);
+  }
+
+  const unified = new Set<string>();
+  for (const [anchor, ids] of toolsByAnchor) {
+    if (!anchorsWithCards.has(anchor)) continue;
+    // Exactly one file-producing tool at this anchor: the visible card(s)
+    // already convey the outcome, so the row is redundant.
+    if (ids.length === 1) unified.add(ids[0]!);
+    // ids.length >= 2 → keep all rows visible so two writes stay
+    // distinguishable even when two cards appear at the same anchor.
   }
   return unified;
 }
@@ -132,11 +145,20 @@ export function findUnifiedFileActivity(
  * actionable signal — the answer body already implies the model thought —
  * and renders no widget after Phase 2. Running/failed/stopped thinking
  * and any tool activity keep the group visible.
+ *
+ * Phase 3 — grup thinking `done` yang memuat `publicText` TIDAK silent:
+ * kalimat model yang sudah dipublikasikan harus tetap terbaca setelah
+ * grup tutup. `ActivityGroup` memakai helper ini untuk memutuskan
+ * `return null`, jadi perubahan di sini sudah berlaku di komponen tanpa
+ * mengubah guard-nya.
  */
 export function isSilentThinkingGroup(
   activities: readonly TurnActivity[],
 ): boolean {
   if (activities.length === 0) return false;
+  if (activities.some((entry) => entry.publicText !== undefined)) {
+    return false;
+  }
   return activities.every(
     (entry) => entry.kind === "thinking" && entry.state === "done",
   );

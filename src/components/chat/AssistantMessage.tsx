@@ -164,14 +164,22 @@ export function AssistantMessage({
     );
   }
 
-  // Phase 2 — SAFETY_TIMEOUT ditangani sebagai satu blok terpisah:
-  // pesan i18n tunggal + aksi "Coba lagi". Blok teks dari backend
-  // di-suppress di `buildTurnRenderItems` di bawah, dan banner generik
-  // di-skip agar tidak muncul dua kali untuk error yang sama.
-  const isSafetyTimeout =
-    message.status === "error" &&
-    (message.error?.code === "SAFETY_TIMEOUT" ||
-      message.errorCode === "SAFETY_TIMEOUT");
+  // Phase 7 — semua kegagalan verifikasi safety (SAFETY_TIMEOUT,
+  // SAFETY_AMBIGUOUS, SAFETY_ERROR) dipetakan ke outcome
+  // `verification_unavailable` oleh backend dan berbagi pesan
+  // "Verifikasi keamanan sementara tidak dapat diselesaikan…". Tangani
+  // sebagai satu blok terpisah: pesan spesifik dari backend + aksi
+  // "Coba lagi". Blok teks dari backend di-suppress di
+  // `buildTurnRenderItems` di bawah, dan banner generik di-skip agar
+  // tidak muncul dua kali untuk error yang sama.
+  const safetyVerificationCode =
+    message.status === "error"
+      ? (message.error?.code ?? message.errorCode)
+      : undefined;
+  const isSafetyVerificationFailure =
+    safetyVerificationCode === "SAFETY_TIMEOUT" ||
+    safetyVerificationCode === "SAFETY_AMBIGUOUS" ||
+    safetyVerificationCode === "SAFETY_ERROR";
 
   const canRetryFromError =
     message.status === "error" &&
@@ -180,13 +188,17 @@ export function AssistantMessage({
     isLast &&
     !globalStreaming;
 
+  // Phase 6 — izinkan regenerate untuk turn berstatus error walau tanpa
+  // blok yang terlihat: kegagalan bisa terjadi sebelum blok pertama,
+  // tetapi user tetap butuh jalan keluar dari pesan yang sama. Turn
+  // non-error masih mewajibkan minimal satu blok agar tidak me-regenerate
+  // pesan kosong.
   const canRegenerate =
     !message.id.startsWith("tmp-") &&
     isLast &&
     !globalStreaming &&
     !isStreaming &&
-    (message.status !== "error" || message.truncated === true) &&
-    message.blocks.length > 0;
+    (message.status === "error" || message.blocks.length > 0);
 
   return (
     <div className="flex flex-col gap-4 py-4 group">
@@ -235,7 +247,7 @@ export function AssistantMessage({
         className="flex min-w-0 flex-col gap-4">
         {(() => {
           const renderItems = buildTurnRenderItems({
-            blocks: isSafetyTimeout ? [] : message.blocks,
+            blocks: isSafetyVerificationFailure ? [] : message.blocks,
             activity: message.activity,
           });
           const fileCards = extractFileCards(message.blocks);
@@ -310,7 +322,7 @@ export function AssistantMessage({
 
       {localizedError &&
         message.error?.code !== "OUTPUT_TRUNCATED" &&
-        !isSafetyTimeout && (
+        !isSafetyVerificationFailure && (
           <div className="text-sm text-danger bg-danger/10 border border-danger/20 p-3 rounded-lg">
             <p className="whitespace-pre-wrap wrap-break-word">
               {localizedError}
@@ -342,10 +354,14 @@ export function AssistantMessage({
           </div>
         )}
 
-      {isSafetyTimeout && (
+      {isSafetyVerificationFailure && (
         <div className="text-sm text-danger bg-danger/10 border border-danger/20 p-3 rounded-lg">
           <p className="whitespace-pre-wrap wrap-break-word">
-            {t("errors.safetyTimeout")}
+            {/* Phase 7 — pakai pesan spesifik dari backend
+                (VERIFICATION_UNAVAILABLE_MARKDOWN); fallback ke i18n
+                hanya bila backend tidak menyertakan pesan. */}
+            {redactForUser(message.error?.message ?? "").trim() ||
+              t("errors.safetyTimeout")}
           </p>
           {canRetryFromError && (
             <div className="mt-2 flex flex-wrap items-center gap-2">

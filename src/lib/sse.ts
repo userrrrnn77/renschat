@@ -1,11 +1,25 @@
+export interface SseChunk {
+  event: string;
+  data: string;
+  /**
+   * Phase 2 — nilai `id:` terakhir dari frame SSE. Dipakai caller sebagai
+   * `Last-Event-ID` saat reconnect ke replay endpoint agar server hanya
+   * memutar event dengan `seq > lastEventId`. `undefined` bila frame tidak
+   * membawa `id` dan tidak ada `id:` sebelumnya (last event ID buffer
+   * kosong, sesuai SSE spec §9.2.6).
+   */
+  lastEventId?: string;
+}
+
 export async function* parseSse(
   body: ReadableStream<Uint8Array>,
-): AsyncGenerator<{ event: string; data: string }> {
+): AsyncGenerator<SseChunk> {
   const reader = body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
   let eventType = "message";
   let dataLines: string[] = [];
+  let lastEventId: string | undefined;
 
   // SSE spec §9.2.6: only one leading U+0020 is stripped from a field value.
   const stripOneSpace = (value: string): string =>
@@ -25,8 +39,13 @@ export async function* parseSse(
         eventType = value;
       } else if (field === "data") {
         dataLines.push(value);
+      } else if (field === "id") {
+        // Phase 2 — simpan `id`. Tidak ada U+0000 NULL di frame replay
+        // backend (`id: <seq>`), jadi cukup assign langsung; `id:` kosong
+        // me-reset buffer ke string kosong sesuai spec.
+        lastEventId = value;
       }
-      // `id` and `retry` are intentionally ignored by this client.
+      // `retry` is intentionally ignored by this client.
     }
   };
 
@@ -62,7 +81,11 @@ export async function* parseSse(
         buffer = buffer.slice(boundary + 2);
         consumeBlock(block);
         if (dataLines.length > 0) {
-          yield { event: eventType, data: dataLines.join("\n") };
+          yield {
+            event: eventType,
+            data: dataLines.join("\n"),
+            ...(lastEventId ? { lastEventId } : {}),
+          };
         }
         // Reset both buffers per spec, whether or not an event was yielded.
         eventType = "message";
@@ -77,7 +100,11 @@ export async function* parseSse(
           consumeBlock(buffer);
           buffer = "";
           if (dataLines.length > 0) {
-            yield { event: eventType, data: dataLines.join("\n") };
+            yield {
+              event: eventType,
+              data: dataLines.join("\n"),
+              ...(lastEventId ? { lastEventId } : {}),
+            };
           }
         }
         break;

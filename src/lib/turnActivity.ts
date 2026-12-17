@@ -10,6 +10,25 @@ export type ActivityState = "running" | "done" | "failed" | "stopped";
  * `revision`, dan `totalDurationMs`). `drafting` dipakai saat server
  * mempublikasikan kalimat progres sebelum tool pertama.
  */
+export type ActivityJobStatus =
+  | "queued"
+  | "running"
+  | "cancelling"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "expired"
+  | "pending";
+
+export interface ActivityDetail {
+  subject?: string;
+  command?: string;
+  output?: string;
+  exitCode?: number;
+  jobId?: string;
+  jobStatus?: ActivityJobStatus;
+}
+
 export interface TurnActivity {
   id: string;
   order: number;
@@ -21,6 +40,68 @@ export interface TurnActivity {
   publicText?: string;
   revision?: number;
   totalDurationMs?: number;
+  /**
+   * Phase 5 — backend now emits step detail flat on the activity record.
+   * `detail` is kept as a legacy alias for old history; read via
+   * `getActivityDetail`.
+   */
+  detail?: ActivityDetail;
+  subject?: string;
+  command?: string;
+  exitCode?: number | null;
+  output?: string;
+  jobId?: string;
+  jobStatus?: ActivityJobStatus;
+}
+
+const JOB_STATUSES: ReadonlySet<string> = new Set([
+  "queued",
+  "running",
+  "cancelling",
+  "succeeded",
+  "failed",
+  "cancelled",
+  "expired",
+  "pending",
+]);
+
+export function isValidActivityJobStatus(
+  value: unknown,
+): value is ActivityJobStatus {
+  return typeof value === "string" && JOB_STATUSES.has(value);
+}
+
+/**
+ * Normalize the flat (new) and nested (legacy) step detail shapes so
+ * renderers can rely on one accessor. Returns `undefined` when the step
+ * carries no detail at all (e.g. plain `workspace_list`).
+ */
+export function getActivityDetail(
+  activity: TurnActivity | undefined | null,
+): ActivityDetail | undefined {
+  if (!activity) return undefined;
+  const hasFlat =
+    activity.subject !== undefined ||
+    activity.command !== undefined ||
+    activity.output !== undefined ||
+    activity.exitCode !== undefined ||
+    activity.jobId !== undefined ||
+    activity.jobStatus !== undefined;
+  if (hasFlat) {
+    return {
+      ...(activity.subject !== undefined ? { subject: activity.subject } : {}),
+      ...(activity.command !== undefined ? { command: activity.command } : {}),
+      ...(activity.output !== undefined ? { output: activity.output } : {}),
+      ...(activity.exitCode !== undefined && activity.exitCode !== null
+        ? { exitCode: activity.exitCode }
+        : {}),
+      ...(activity.jobId !== undefined ? { jobId: activity.jobId } : {}),
+      ...(activity.jobStatus !== undefined
+        ? { jobStatus: activity.jobStatus }
+        : {}),
+    };
+  }
+  return activity.detail;
 }
 
 const TERMINAL_STATES: ReadonlySet<ActivityState> = new Set([
@@ -53,6 +134,26 @@ export function isTurnActivity(value: unknown): value is TurnActivity {
     (entry.toolName === undefined || typeof entry.toolName === "string") &&
     (entry.revision === undefined || typeof entry.revision === "number") &&
     (entry.publicText === undefined || typeof entry.publicText === "string") &&
+    (entry.detail === undefined ||
+      (entry.detail !== null &&
+        typeof entry.detail === "object" &&
+        !Array.isArray(entry.detail) &&
+        (entry.detail.subject === undefined || typeof entry.detail.subject === "string") &&
+        (entry.detail.command === undefined || typeof entry.detail.command === "string") &&
+        (entry.detail.output === undefined || typeof entry.detail.output === "string") &&
+        (entry.detail.exitCode === undefined || Number.isInteger(entry.detail.exitCode)) &&
+        (entry.detail.jobId === undefined || typeof entry.detail.jobId === "string") &&
+        (entry.detail.jobStatus === undefined ||
+          isValidActivityJobStatus(entry.detail.jobStatus)))) &&
+    (entry.subject === undefined || typeof entry.subject === "string") &&
+    (entry.command === undefined || typeof entry.command === "string") &&
+    (entry.output === undefined || typeof entry.output === "string") &&
+    (entry.exitCode === undefined ||
+      entry.exitCode === null ||
+      Number.isInteger(entry.exitCode)) &&
+    (entry.jobId === undefined || typeof entry.jobId === "string") &&
+    (entry.jobStatus === undefined ||
+      isValidActivityJobStatus(entry.jobStatus)) &&
     (entry.totalDurationMs === undefined ||
       typeof entry.totalDurationMs === "number")
   );
@@ -120,7 +221,8 @@ export function mergeActivityUpdate(
     // yang sudah dipublikasikan. (Server selalu mengirim record lengkap,
     // jadi cabang ini hanya jaring pengaman.)
     const merged: TurnActivity = { ...existing, ...update };
-    if (merged.publicText === undefined) merged.publicText = existing.publicText;
+    if (merged.publicText === undefined)
+      merged.publicText = existing.publicText;
     byId.set(update.id, merged);
     return sortActivity([...byId.values()]);
   }
@@ -169,27 +271,46 @@ export function mergeActivityLists(
 }
 
 /**
- * Phase 3 — header untuk accordion aktivitas. Saat ada langkah running
- * dengan `publicText`, header = kalimat terbaru (order/revision tertinggi).
- * Bila tidak ada, header = `fallback` (label kategori lokal dari
- * `buildActivityGroupSummary`). Murni, tanpa i18n dan tanpa I/O.
+ * Phase 3 — header untuk accordion aktivitas.
+ *
+ * Urutan prioritas:
+ * 1. Langkah `running` dengan `publicText` (kalimat live terbaru).
+ * 2. Langkah `done` terbaru yang punya `publicText` — kalimat model yang
+ *    sudah dipublikasikan tidak boleh hilang begitu spinner berhenti.
+ * 3. `fallback` (label kategori lokal dari `buildActivityGroupSummary`).
+ *
+ * "Terbaru" = `order` tertinggi, tie-break `revision` tertinggi.
+ * Murni, tanpa i18n dan tanpa I/O.
  */
 export function resolveActivityHeaderText(
   activities: readonly TurnActivity[],
   fallback: string,
 ): string {
-  const running = activities.filter(
-    (a) => a.state === "running" && a.publicText !== undefined,
+  const latestWithText = (
+    entries: readonly TurnActivity[],
+  ): TurnActivity | undefined =>
+    entries.reduce<TurnActivity | undefined>((best, curr) => {
+      if (!best) return curr;
+      if (curr.order > best.order) return curr;
+      if (curr.order === best.order) {
+        return (curr.revision ?? 0) > (best.revision ?? 0) ? curr : best;
+      }
+      return best;
+    }, undefined);
+
+  const runningLatest = latestWithText(
+    activities.filter(
+      (a) => a.state === "running" && a.publicText !== undefined,
+    ),
   );
-  if (running.length === 0) return fallback;
-  const latest = running.reduce((best, curr) => {
-    if (curr.order > best.order) return curr;
-    if (curr.order === best.order) {
-      return (curr.revision ?? 0) > (best.revision ?? 0) ? curr : best;
-    }
-    return best;
-  });
-  return latest.publicText ?? fallback;
+  if (runningLatest) return runningLatest.publicText ?? fallback;
+
+  const doneLatest = latestWithText(
+    activities.filter((a) => a.state === "done" && a.publicText !== undefined),
+  );
+  if (doneLatest) return doneLatest.publicText ?? fallback;
+
+  return fallback;
 }
 
 export function closeRunningActivities(

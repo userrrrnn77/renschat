@@ -37,10 +37,17 @@ export function errorKind(code: string | undefined): ErrorKind {
       return "rate";
     case "TOKEN_QUOTA_EXCEEDED":
       return "quota";
+    case "PROVIDER_TIMEOUT":
     case "JOB_TIMEOUT":
     case "COMMAND_TIMEOUT":
     case "HTTP_504":
     case "SAFETY_TIMEOUT":
+    // Phase 7 — SAFETY_AMBIGUOUS dan SAFETY_ERROR berasal dari outcome
+    // `verification_unavailable` (safety/outcome.ts) yang memang meminta
+    // user mengirim ulang. Perlakukan sama dengan SAFETY_TIMEOUT agar
+    // tombol "Coba lagi" muncul konsisten.
+    case "SAFETY_AMBIGUOUS":
+    case "SAFETY_ERROR":
       return "timeout";
     case "PROVIDER_REFUSED":
       return "refused";
@@ -118,6 +125,8 @@ export function errorI18nKey(code: string | undefined): string {
       return "errors.assetExpired";
     case "SAFETY_TIMEOUT":
       return "errors.safetyTimeout";
+    case "PROVIDER_TIMEOUT":
+      return "errors.providerTimeout";
     case "GENERATION_BUSY":
       return "errors.busy";
     case "TOKEN_QUOTA_EXCEEDED":

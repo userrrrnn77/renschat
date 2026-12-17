@@ -339,7 +339,8 @@
     "assetExpired": "This media has expired and cannot be recovered.",
     "busy": "Server is busy processing another request. Try again in a moment.",
     "entitlementRequired": "This feature requires additional access.",
-    "quotaTokens": "Daily token quota reached. Try again after UTC midnight."
+    "quotaTokens": "Daily token quota reached. Try again after UTC midnight.",
+    "providerTimeout": "The AI provider hasn't responded yet. Please try again in a moment."
   },
   "feedback": {
     "ariaUp": "Thumbs up",
@@ -759,5 +760,56 @@
       "backupNote": "Internal backups are kept for {{days}} days before permanent deletion."
     },
     "error": "Failed to process account deletion."
+  },
+  "workspace": {
+    "title": "Workspace",
+    "loading": "Loading workspace…",
+    "empty": "No files in the workspace yet. Run a tool or send a request that changes code.",
+    "runTest": "Test",
+    "runTypecheck": "Typecheck",
+    "stop": "Stop",
+    "discard": "Discard",
+    "present": "Present",
+    "saveToProject": "Save to Project",
+    "exportZip": "Export ZIP",
+    "selectFile": "Select {{name}}",
+    "selected": "{{count}} selected",
+    "presented": "Presented: {{path}}",
+    "expiresIn": "expires in {{time}}",
+    "cancellingHint": "Waiting for the worker to confirm cancellation…",
+    "retry": "Retry",
+    "filesLoadError": "The file list failed to load. What you see may be out of date.",
+    "statusSync": "Workspace status can't be refreshed. The expiry shown may be stale.",
+    "jobSync": {
+      "hydrate": "The final status is known, but the job details failed to sync.",
+      "output": "Job output failed to load.",
+      "transient": "Syncing stopped after several attempts. The job status can't be confirmed.",
+      "notFound": "The job was not found on the server.",
+      "auth": "Not authorized to read this job. Sign in again and retry.",
+      "request": "The server rejected the job sync request.",
+      "retrying": "Sync interrupted, retrying ({{count}})…"
+    },
+    "status": {
+      "none": "No workspace yet",
+      "active": "Active",
+      "closing": "Closing",
+      "closed": "Closed",
+      "expiredHard": "Expired (hard TTL)",
+      "expiredIdle": "Expired (idle)",
+      "failed": "Failed",
+      "unknown": "Unknown status"
+    },
+    "job": {
+      "queued": "Queued",
+      "running": "Running",
+      "cancelling": "Cancelling",
+      "cancelled": "Cancelled",
+      "expired": "Expired",
+      "timeout": "Timeout",
+      "dockerUnavailable": "Docker unavailable",
+      "quota": "Quota exceeded",
+      "failed": "Failed",
+      "succeeded": "Succeeded"
+    }
   }
 }
