@@ -424,6 +424,26 @@
       "a3": "Buka Pengaturan → Data & Privasi untuk meminta ekspor akun atau satu percakapan. Status ekspor muncul di panel yang sama.",
       "more": "Baca FAQ lengkap"
     },
+    "crossPromo": {
+      "title": "Juga dari pembuat RensChat",
+      "intro": "Dua produk lain, plus portfolio orang yang membuat semuanya.",
+      "open": "Buka {{name}} (situs luar, tab baru)",
+      "renscraft": {
+        "name": "RensCraft",
+        "kind": "AI website builder",
+        "description": "Bikin website dari prompt atau brief."
+      },
+      "rensblink": {
+        "name": "RensBlink",
+        "kind": "Chat random anonim · 18+",
+        "description": "Percakapannya transkrip, bukan bubble. Jadi mutual hanya kalau dua-duanya mau."
+      },
+      "portfolio": {
+        "name": "Rendy",
+        "kind": "Portfolio pembuatnya",
+        "description": "Full-stack developer dengan fokus React, TypeScript, dan Node.js. Proyek dan tulisan teknis ada di sini."
+      }
+    },
     "closing": {
       "title": "Siap mencoba?",
       "cta": "Mulai chat"
@@ -813,3 +833,4 @@
     }
   }
 }
+

@@ -424,6 +424,26 @@
       "a3": "Open Settings → Data & Privacy to request an account or single-conversation export. Export status appears in the same panel.",
       "more": "Read the full FAQ"
     },
+    "crossPromo": {
+      "title": "Also from the maker of RensChat",
+      "intro": "Two more products, plus the portfolio of the person who built them all.",
+      "open": "Open {{name}} (external site, new tab)",
+      "renscraft": {
+        "name": "RensCraft",
+        "kind": "AI website builder",
+        "description": "Build a website from a prompt or a brief."
+      },
+      "rensblink": {
+        "name": "RensBlink",
+        "kind": "Anonymous random chat · 18+",
+        "description": "The conversation is a transcript, not chat bubbles. It only becomes mutual when both people agree."
+      },
+      "portfolio": {
+        "name": "Rendy",
+        "kind": "The maker's portfolio",
+        "description": "A full-stack developer focused on React, TypeScript, and Node.js. Projects and technical writing live here."
+      }
+    },
     "closing": {
       "title": "Ready to try it?",
       "cta": "Start chatting"
@@ -813,3 +833,4 @@
     }
   }
 }
+

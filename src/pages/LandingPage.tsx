@@ -36,6 +36,7 @@ import { SparkleLogo } from "../components/ui/Icons";
 import { useSeo } from "../lib/seo";
 import { useUIStore } from "../store/uiStore";
 import { cn } from "../lib/cn";
+import { CrossPromoSection } from "./CrossPromoSection";
 import "./public-page-motion.css";
 
 type DemoKey = "listrik" | "internet" | "transportasi";
@@ -947,6 +948,8 @@ export function LandingPage() {
             </Link>
           </section>
 
+          <CrossPromoSection />
+
           <section
             aria-labelledby="landing-closing-title"
             className="border-t border-line py-12 sm:py-16">
@@ -981,3 +984,4 @@ export function LandingPage() {
     </div>
   );
 }
+
