@@ -2,23 +2,32 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>RensChat — Asisten AI Generatif</title>
 
-    <meta name="description" content="RensChat adalah asisten AI generatif yang bisa merender teks, kode, tabel, chart, kartu, dan file langsung di chat, serta generate gambar dengan model FLUX.2 Klein. Blok gambar dari history lama tetap terbaca." />
+    <meta
+      name="description"
+      content="RensChat adalah asisten AI generatif yang bisa merender teks, kode, tabel, chart, kartu, dan file langsung di chat, serta generate gambar dengan model FLUX.2 Klein. Blok gambar dari history lama tetap terbaca." />
 
     <meta
       name="keywords"
-      content="AI chat, asisten AI, generative AI, RAG, tabel interaktif, chart, generate gambar, RensChat, CoolAI"
-    />
+      content="AI chat, asisten AI, generative AI, RAG, tabel interaktif, chart, generate gambar, RensChat, CoolAI" />
     <meta name="author" content="RensChat" />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta
+      name="theme-color"
+      content="#0a0a0a"
+      media="(prefers-color-scheme: dark)" />
+    <meta
+      name="theme-color"
+      content="#ffffff"
+      media="(prefers-color-scheme: light)" />
     <link rel="canonical" href="https://renschat.web.id/" />
 
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
+    <link rel="apple-touch-icon" href="/favicon.ico?v=2" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
@@ -26,10 +35,11 @@
     <meta property="og:title" content="RensChat — Asisten AI Generatif" />
     <meta
       property="og:description"
-      content="Asisten AI generatif dengan tabel, chart, file, gambar, dan langsung di chat."
-    />
+      content="Asisten AI generatif dengan tabel, chart, file, gambar, dan langsung di chat." />
     <meta property="og:url" content="https://renschat.web.id/" />
-    <meta property="og:image" content="https://renschat.web.id/thumb-image.jpg" />
+    <meta
+      property="og:image"
+      content="https://renschat.web.id/thumb-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:type" content="image/jpeg" />
@@ -42,13 +52,14 @@
     <meta name="twitter:title" content="RensChat — Asisten AI Generatif" />
     <meta
       name="twitter:description"
-      content="Asisten AI generatif dengan tabel, chart, file, gambar."
-    />
-    <meta name="twitter:image" content="https://renschat.web.id/thumb-image.jpg" />
+      content="Asisten AI generatif dengan tabel, chart, file, gambar." />
+    <meta
+      name="twitter:image"
+      content="https://renschat.web.id/thumb-image.jpg" />
     <meta name="twitter:image:alt" content="RensChat — Asisten AI Generatif" />
 
     <script>
-      (function() {
+      (function () {
         var theme = localStorage.getItem("theme") || "system";
         var isDark =
           theme === "dark" ||
@@ -59,48 +70,48 @@
     </script>
 
     <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": "https://renschat.web.id/#organization",
-          "name": "RensChat",
-          "url": "https://renschat.web.id/",
-          "logo": {
-            "@type": "ImageObject",
-            "url": "https://renschat.web.id/favicon.ico"
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://renschat.web.id/#organization",
+            "name": "RensChat",
+            "url": "https://renschat.web.id/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://renschat.web.id/favicon.ico"
+            },
+            "email": "developer@renschat.web.id",
+            "description": "RensChat is a generative AI assistant that renders text, code, tables, charts, cards, files, images, directly in chat."
           },
-          "email": "developer@renschat.web.id",
-          "description": "RensChat is a generative AI assistant that renders text, code, tables, charts, cards, files, images, directly in chat."
-        },
-        {
-          "@type": "WebSite",
-          "@id": "https://renschat.web.id/#website",
-          "url": "https://renschat.web.id/",
-          "name": "RensChat",
-          "publisher": { "@id": "https://renschat.web.id/#organization" },
-          "inLanguage": ["id-ID", "en-US"]
-        },
-        {
-          "@type": "SoftwareApplication",
-          "@id": "https://renschat.web.id/#software",
-          "name": "RensChat",
-          "applicationCategory": "ProductivityApplication",
-          "operatingSystem": "Web",
-          "url": "https://renschat.web.id/",
-          "image": "https://renschat.web.id/thumb-image.jpg",
-          "description": "Generative AI assistant with interactive tables, charts, files, image. Core features are free; optional donation unlocks heavier media models.",
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
+          {
+            "@type": "WebSite",
+            "@id": "https://renschat.web.id/#website",
+            "url": "https://renschat.web.id/",
+            "name": "RensChat",
+            "publisher": { "@id": "https://renschat.web.id/#organization" },
+            "inLanguage": ["id-ID", "en-US"]
           },
-          "publisher": { "@id": "https://renschat.web.id/#organization" },
-          "inLanguage": ["id-ID", "en-US"]
-        }
-      ]
-    }
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://renschat.web.id/#software",
+            "name": "RensChat",
+            "applicationCategory": "ProductivityApplication",
+            "operatingSystem": "Web",
+            "url": "https://renschat.web.id/",
+            "image": "https://renschat.web.id/thumb-image.jpg",
+            "description": "Generative AI assistant with interactive tables, charts, files, image. Core features are free; optional donation unlocks heavier media models.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "publisher": { "@id": "https://renschat.web.id/#organization" },
+            "inLanguage": ["id-ID", "en-US"]
+          }
+        ]
+      }
     </script>
   </head>
   <body>
