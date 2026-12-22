@@ -242,6 +242,20 @@ export function AssistantMessage({
           </div>
         )}
 
+      {isStreaming && message.streamStalled && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+          <Spinner className="w-4 h-4" />
+          <span>
+            {i18n.language.startsWith("en")
+              ? "No response from the server for a while — still waiting, your message is not lost."
+              : "Server belum merespons cukup lama — masih menunggu, pesanmu tidak hilang."}
+          </span>
+        </div>
+      )}
+
       <div
         data-reply-source={message.id}
         className="flex min-w-0 flex-col gap-4">
@@ -254,6 +268,10 @@ export function AssistantMessage({
           const unified = findUnifiedFileActivity(renderItems, fileCards);
           const viewItems = groupRenderItems(renderItems, message.id);
           const seenFiles = new Set<string>();
+          const lastPlanKey = [...viewItems]
+            .reverse()
+            .find((item) => item.kind === "block" && item.block.type === "plan")
+            ?.key;
           return viewItems.map((item) => {
             if (item.kind === "activity-group") {
               return (
@@ -284,6 +302,9 @@ export function AssistantMessage({
               const fileKey = `${item.block.fileId}:${item.block.version}`;
               if (seenFiles.has(fileKey)) return null;
               seenFiles.add(fileKey);
+            }
+            if (item.block.type === "plan" && item.key !== lastPlanKey) {
+              return null;
             }
             return (
               <div key={item.key}>

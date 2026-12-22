@@ -11,7 +11,10 @@ import {
   BrainCircuit,
 } from "lucide-react";
 import { cn } from "../../lib/cn";
-import type { ResearchProgressState } from "../../lib/researchProgress";
+import {
+  deriveResearchRunState,
+  type ResearchProgressState,
+} from "../../lib/researchProgress";
 
 interface UnifiedProgressPanelProps {
   researchProgress: ResearchProgressState | null;
@@ -28,31 +31,38 @@ export function UnifiedProgressPanel({
   const [isOpen, setIsOpen] = useState(true);
 
   // Auto-collapse kalo udah selesai dan ga streaming lagi
+  const derivedState = researchProgress
+    ? deriveResearchRunState(researchProgress)
+    : null;
   useEffect(() => {
     if (
       !isStreaming &&
-      (thinking?.done || researchProgress?.state === "done")
+      (thinking?.done ||
+        (derivedState !== null && derivedState !== "running"))
     ) {
       setIsOpen(false);
-    } else if (isStreaming) {
+    } else if (isStreaming && derivedState === "running") {
       setIsOpen(true);
     }
-  }, [isStreaming, thinking?.done, researchProgress?.state]);
+  }, [isStreaming, thinking?.done, derivedState]);
 
   if (!researchProgress && !thinking) return null;
 
+  const runState = researchProgress
+    ? deriveResearchRunState(researchProgress)
+    : null;
   const isDone =
-    researchProgress?.state === "done" || (thinking?.done && !isStreaming);
+    runState === "done" || (thinking?.done && !isStreaming);
   // Phase 13B — backend memetakan hasil parsial (mis. DeepDive yang
   // menghabiskan budget putaran sebelum semua subpertanyaan didukung)
   // ke `state: "failed"` pada `research.progress`. Bila ada minimal satu
   // langkah selesai, tampilkan sebagai parsial agar user tahu sebagian
   // hasil tetap tersedia dan hanya sebagian yang berhenti.
   const isPartial =
-    researchProgress?.state === "failed" &&
-    (researchProgress.steps ?? []).some((s) => s.state === "done");
-  const isFailed = researchProgress?.state === "failed" && !isPartial;
-  const isCancelled = researchProgress?.state === "cancelled";
+    runState === "failed" &&
+    (researchProgress?.steps ?? []).some((s) => s.state === "done");
+  const isFailed = runState === "failed" && !isPartial;
+  const isCancelled = runState === "cancelled";
 
   // Drop the panel when the terminal state carries no actionable detail:
   // a bare generic "thinking done" header, or a research run whose steps
@@ -67,14 +77,13 @@ export function UnifiedProgressPanel({
 
   // Phase 2 — skipped run without real work carries no information: drop
   // the panel and its empty checklist entirely.
-  const isSkippedRun = researchProgress?.state === "skipped";
+  const isSkippedRun = runState === "skipped";
   if (isSkippedRun && usefulStepCount === 0) return null;
 
   if (!isStreaming) {
     if (!researchProgress) return null;
     const keepOnFailure =
-      researchProgress.state === "failed" ||
-      researchProgress.state === "cancelled";
+      runState === "failed" || runState === "cancelled";
     if (!keepOnFailure && usefulStepCount === 0) return null;
   }
 

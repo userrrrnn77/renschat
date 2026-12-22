@@ -6,8 +6,9 @@ import remarkGfm from "remark-gfm";
 import { CodeBlockView } from "../blocks/CodeBlockView";
 import { cn } from "../../lib/cn";
 import { useTranslation } from "react-i18next";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { sanitizeAssistantText } from "../../lib/sanitizeAssistantText";
+import { splitMarkdownChunks } from "../../lib/markdownChunks";
 
 type Align = "left" | "center" | "right" | null | undefined;
 
@@ -17,24 +18,23 @@ function alignStyle(align: Align): { textAlign?: "left" | "center" | "right" } {
     : {};
 }
 
-export function Markdown({
-  children,
-  className,
+const MarkdownChunk = memo(function MarkdownChunk({
+  source,
   webSources,
 }: {
+  source: string;
   webSources?: NormalizedWebSource[];
-  children: string;
-  className?: string;
 }) {
   const { t } = useTranslation();
-  const source = useMemo(() => sanitizeAssistantText(children), [children]);
-
-  const plugins = useMemo(() => webSources?.length ? [remarkGfm, citationPlugin(webSources)] : [remarkGfm], [webSources]);
-
-  if (!source) return null;
+  const plugins = useMemo(
+    () =>
+      webSources?.length
+        ? [remarkGfm, citationPlugin(webSources)]
+        : [remarkGfm],
+    [webSources],
+  );
 
   return (
-    <div className={cn("prose-chat", className)}>
       <ReactMarkdown
         remarkPlugins={plugins}
         components={{
@@ -100,6 +100,28 @@ export function Markdown({
         }}>
         {source}
       </ReactMarkdown>
+  );
+});
+
+export function Markdown({
+  children,
+  className,
+  webSources,
+}: {
+  webSources?: NormalizedWebSource[];
+  children: string;
+  className?: string;
+}) {
+  const source = useMemo(() => sanitizeAssistantText(children), [children]);
+  const chunks = useMemo(() => splitMarkdownChunks(source), [source]);
+
+  if (!source) return null;
+
+  return (
+    <div className={cn("prose-chat", className)}>
+      {chunks.map((chunk, index) => (
+        <MarkdownChunk key={index} source={chunk} webSources={webSources} />
+      ))}
     </div>
   );
 }

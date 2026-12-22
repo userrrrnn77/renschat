@@ -8,6 +8,8 @@ import { useSessionsStore } from "../../store/sessionsStore";
 import { ComposerActivityLine } from "./ComposerActivityLine";
 import { api, ApiError, fetchApi } from "../../lib/api";
 import { DeepResearchToggle } from "../chat/DeepResearchToggle";
+import { fetchDeepSearchAvailable } from "../../lib/deepSearchAvailability";
+import { fetchWorkspaceAvailable } from "../../lib/workspaceAvailability";
 import { AttachmentChip } from "./AttachmentChip";
 import { Spinner } from "../ui/Spinner";
 import { PastedTextBubble } from "../chat/PastedTextBubble";
@@ -96,9 +98,32 @@ export function Composer({
 
   const researchMode: ResearchMode =
     savedDraft?.researchMode ?? globalResearchMode;
+  const [searchAvailable, setSearchAvailable] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    void fetchDeepSearchAvailable().then((available) => {
+      if (alive) setSearchAvailable(available);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const deepThink = savedDraft?.deepThink ?? globalDeepThink;
+  const globalAgentMode = useComposerStore((s) => s.globalAgentMode);
+  const agentMode = savedDraft?.agentMode ?? globalAgentMode;
+  const [workspaceAvailable, setWorkspaceAvailable] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    void fetchWorkspaceAvailable().then((available) => {
+      if (alive) setWorkspaceAvailable(available);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const setResearchMode = useComposerStore((s) => s.setResearchMode);
   const setDeepThink = useComposerStore((s) => s.setDeepThink);
+  const setAgentMode = useComposerStore((s) => s.setAgentMode);
   const reply = savedDraft?.reply;
   const setReply = useComposerStore((s) => s.setReply);
 
@@ -351,6 +376,8 @@ export function Composer({
         draftForMode?.researchMode ?? storeForMode.globalResearchMode;
       const effectiveDeepThink: boolean =
         draftForMode?.deepThink ?? storeForMode.globalDeepThink;
+      const effectiveAgentMode: boolean =
+        draftForMode?.agentMode ?? storeForMode.globalAgentMode;
 
       if (isNew && !editOfMessageId) {
         await submitNewChat(
@@ -359,6 +386,7 @@ export function Composer({
           editOfMessageId,
           effectiveResearchMode,
           effectiveDeepThink,
+          effectiveAgentMode,
         );
       } else {
         await submitExistingChat(
@@ -368,6 +396,7 @@ export function Composer({
           transportSessionId as string,
           effectiveResearchMode,
           effectiveDeepThink,
+          effectiveAgentMode,
         );
       }
     } finally {
@@ -475,6 +504,7 @@ export function Composer({
     editOfMessageId: string | undefined,
     effectiveResearchMode: ResearchMode,
     effectiveDeepThink: boolean,
+    effectiveAgentMode: boolean,
   ): Promise<void> {
     if (!userId) {
       setError(t("composer.errors.generic"));
@@ -554,6 +584,7 @@ export function Composer({
       // fase "sending") memakai payload semula untuk requestId ini.
       researchMode: effectiveResearchMode,
       deepThink: effectiveDeepThink,
+      agentMode: effectiveAgentMode,
       createdAt: new Date().toISOString(),
     };
     // Intent ditulis SEBELUM request pertama.
@@ -676,6 +707,7 @@ export function Composer({
       {
         requestId: intent.requestId,
         deepDive: intentDeepDive,
+        agentMode: intent.agentMode ?? false,
         onUserPersisted: () => {
           commitTask ??= handleCommit(intent).then(() => true, () => false);
         },
@@ -701,6 +733,7 @@ export function Composer({
     transportSessionId: string,
     effectiveResearchMode: ResearchMode,
     effectiveDeepThink: boolean,
+    effectiveAgentMode: boolean,
   ): Promise<void> {
     if (encodedText.length > MAX_MESSAGE_CHARS) {
       setError(
@@ -793,7 +826,7 @@ export function Composer({
       editOfMessageId,
       effectiveDeepResearch,
       effectiveDeepThink,
-      { deepDive: effectiveDeepDive, onCommitted },
+      { deepDive: effectiveDeepDive, agentMode: effectiveAgentMode, onCommitted },
     );
 
     if (committed) {
@@ -1051,12 +1084,18 @@ export function Composer({
 
           <DeepResearchToggle
             label="Search"
-            description={t("composer.deepComboHint")}
+            description={
+              searchAvailable
+                ? t("composer.deepComboHint")
+                : i18n.language.startsWith("en")
+                  ? "Web search is not available on this server yet."
+                  : "Pencarian web belum tersedia di server ini."
+            }
             icon="globe"
             tooltipId="composer-deepcombo-hint"
-            checked={researchMode !== "off"}
+            checked={searchAvailable && researchMode !== "off"}
             onChange={(on) => setResearchMode(key, on ? "search" : "off")}
-            disabled={isStreaming || isPreparing}
+            disabled={!searchAvailable || isStreaming || isPreparing}
             locale={i18n.language.startsWith("en") ? "en" : "id"}
           />
           <DeepResearchToggle
@@ -1067,6 +1106,16 @@ export function Composer({
             checked={deepThink}
             onChange={(checked) => setDeepThink(key, checked)}
             disabled={isStreaming || isPreparing}
+            locale={i18n.language.startsWith("en") ? "en" : "id"}
+          />
+          <DeepResearchToggle
+            label="Agent"
+            description={t(workspaceAvailable ? "composer.agentHint" : "composer.agentUnavailable")}
+            icon="bot"
+            tooltipId="composer-agent-hint"
+            checked={workspaceAvailable && agentMode}
+            onChange={(checked) => setAgentMode(key, checked)}
+            disabled={!workspaceAvailable || isStreaming || isPreparing}
             locale={i18n.language.startsWith("en") ? "en" : "id"}
           />
           <div className="flex-1" aria-hidden="true" />

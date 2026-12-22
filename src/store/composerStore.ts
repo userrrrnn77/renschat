@@ -44,6 +44,7 @@ export interface EditingContext {
     reply?: ReplyQuote;
     researchMode?: ResearchMode;
     deepThink?: boolean;
+    agentMode?: boolean;
   };
 }
 
@@ -61,6 +62,15 @@ const getGlobalDeepThink = (): boolean => {
   if (typeof window === "undefined") return false;
   try {
     return localStorage.getItem("renschat.deepThink") === "true";
+  } catch {
+    return false;
+  }
+};
+
+const getGlobalAgentMode = (): boolean => {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem("renschat.agentMode") === "true";
   } catch {
     return false;
   }
@@ -88,12 +98,14 @@ interface ComposerState {
   hydratedUserId: string | null;
   globalResearchMode: ResearchMode;
   globalDeepThink: boolean;
+  globalAgentMode: boolean;
   drafts: Record<
     string,
     {
       text: string;
       researchMode?: ResearchMode;
       deepThink?: boolean;
+      agentMode?: boolean;
       attachments: AttachmentUpload[];
       pastedTexts: PastedText[];
       reply?: ReplyQuote;
@@ -105,6 +117,7 @@ interface ComposerState {
   open: (key: string) => () => void;
   setResearchMode: (key: string, mode: ResearchMode) => void;
   setDeepThink: (key: string, checked: boolean) => void;
+  setAgentMode: (key: string, checked: boolean) => void;
   setText: (key: string, text: string) => void;
   setReply: (key: string, reply: ReplyQuote | null) => void;
   setMessageContext: (
@@ -188,6 +201,7 @@ function deleteServerFile(fileId: string): void {
 function toPersistedDraft(draft: {
   researchMode?: ResearchMode;
   deepThink?: boolean;
+  agentMode?: boolean;
   text: string;
   attachments: AttachmentUpload[];
   pastedTexts: PastedText[];
@@ -200,6 +214,7 @@ function toPersistedDraft(draft: {
       ? { researchMode: draft.researchMode }
       : {}),
     ...(draft.deepThink !== undefined ? { deepThink: draft.deepThink } : {}),
+    ...(draft.agentMode !== undefined ? { agentMode: draft.agentMode } : {}),
     text: draft.text,
     attachments: draft.attachments.map((a) => ({
       localId: a.localId,
@@ -657,6 +672,7 @@ export const useComposerStore = create<ComposerState>((set, get) => {
     hydratedUserId: null,
     globalResearchMode: getGlobalResearchMode(),
     globalDeepThink: getGlobalDeepThink(),
+    globalAgentMode: getGlobalAgentMode(),
     drafts: {},
     uploadControllers: {},
 
@@ -721,6 +737,28 @@ export const useComposerStore = create<ComposerState>((set, get) => {
               pastedTexts: [],
             }),
             deepThink: checked,
+          },
+        },
+      }));
+      persistDraft(get().userId, key, get().drafts);
+    },
+
+    setAgentMode: (key, checked) => {
+      try {
+        localStorage.setItem("renschat.agentMode", String(checked));
+      } catch {}
+
+      set((state) => ({
+        globalAgentMode: checked,
+        drafts: {
+          ...state.drafts,
+          [key]: {
+            ...(state.drafts[key] ?? {
+              text: "",
+              attachments: [],
+              pastedTexts: [],
+            }),
+            agentMode: checked,
           },
         },
       }));

@@ -166,6 +166,18 @@ export interface ChoicesBlock {
   options: { label: string; value?: string }[];
   questionId?: string;
   answer?: string[];
+  /** true bila answer adalah asumsi timeout, bukan pilihan user. */
+  assumed?: boolean;
+  assumption?: string;
+}
+
+export interface PlanBlock {
+  type: "plan";
+  planId: string;
+  steps: {
+    title: string;
+    status: "pending" | "in_progress" | "done" | "failed";
+  }[];
 }
 
 export type Block =
@@ -177,7 +189,8 @@ export type Block =
   | TableBlock
   | ChartBlock
   | CardBlock
-  | ChoicesBlock;
+  | ChoicesBlock
+  | PlanBlock;
 
 export type StreamPhase =
   | "clarifying"
@@ -350,7 +363,12 @@ export type StreamEvent =
     }
   | {
       event: "clarification.resolved";
-      data: { questionId: string; answer: string[] };
+      data: {
+        questionId: string;
+        answer: string[];
+        reason?: "timeout" | "aborted";
+        assumption?: string;
+      };
     }
   | { event: "webSources"; data: { webSources: NormalizedWebSource[] } }
   | { event: "research.progress"; data: ResearchProgressEvent }
@@ -512,6 +530,8 @@ export interface ChatMessage {
   sources?: SourceRef[];
   webSources?: NormalizedWebSource[];
   thinking?: { done: boolean; durationMs?: number };
+  /** Watchdog: tidak ada event semantik >20 dtk saat streaming. */
+  streamStalled?: boolean;
   /** Phase 3 — urutan publik aktivitas; server atau fallback legacy. */
   activity?: TurnActivity[];
   activitySource?: "server" | "legacy";

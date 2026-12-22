@@ -188,3 +188,25 @@ export function cancelResearchProgress(
     updatedAt: Date.now(),
   };
 }
+
+/**
+ * State run yang jujur untuk ditampilkan. Backend menutup run saat
+ * riset gagal, tapi bila event penutup hilang (koneksi putus, replay
+ * parsial), langkah yang semuanya terminal tidak boleh tampil
+ * sebagai "sedang berjalan" selamanya.
+ */
+export function deriveResearchRunState(
+  progress: Pick<ResearchProgressState, "state" | "steps">,
+): ResearchRunState {
+  if (progress.state !== "running") return progress.state;
+  if (progress.steps.length === 0) return "running";
+  const hasActive = progress.steps.some(
+    (step) => step.state === "running" || step.state === "pending",
+  );
+  if (hasActive) return "running";
+  if (progress.steps.some((step) => step.state === "failed"))
+    return "failed";
+  if (progress.steps.every((step) => step.state === "skipped"))
+    return "skipped";
+  return "done";
+}

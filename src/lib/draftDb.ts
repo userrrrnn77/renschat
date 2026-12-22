@@ -33,6 +33,7 @@ export interface PersistedDraft {
   /** @deprecated Phase 4 — hanya untuk migrasi draft lama. */
   deepResearch?: boolean;
   deepThink?: boolean;
+  agentMode?: boolean;
   text: string;
   attachments: PersistedAttachment[];
   pastedTexts: PersistedPastedText[];
@@ -69,6 +70,7 @@ export interface PendingIntent {
   /** @deprecated Phase 4 — hanya untuk intent lama. */
   deepDive?: boolean;
   deepThink?: boolean;
+  agentMode?: boolean;
   editOfMessageId?: string;
   createdAt: string;
 }

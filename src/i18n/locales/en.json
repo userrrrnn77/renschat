@@ -100,6 +100,7 @@
     "retry": "Try again"
   },
   "blocks": {
+    "planTitle": "Plan",
     "collapse": "Collapse",
     "copyPrompt": "Copy prompt",
     "copyPromptError": "Failed to copy prompt",
@@ -259,6 +260,8 @@
   "composer": {
     "deepComboHint": "Search the web and dig deeper into sources",
     "deepThinkHint": "Use high reasoning for this answer. Can be combined with DeepCombo.",
+    "agentHint": "Let the model work in the workspace: create/edit files and verify with checks.",
+    "agentUnavailable": "Workspace is not available on this server yet.",
     "attachFile": "Attach file",
     "chars": "{{count}} chars",
     "chars_one": "",

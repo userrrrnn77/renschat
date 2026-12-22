@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Brain, Globe } from "lucide-react";
+import { Bot, Brain, Globe } from "lucide-react";
 
 export interface DeepResearchToggleProps {
   label?: string;
@@ -20,7 +20,7 @@ export interface DeepResearchToggleProps {
    * Phase 2 — ikon lucide di sisi label. `globe` untuk DeepCombo,
    * `brain` untuk DeepThink. Default `globe` (backward compatible).
    */
-  icon?: "globe" | "brain";
+  icon?: "globe" | "brain" | "bot";
   /**
    * Phase 2 — ID eksplisit untuk hint `sr-only`/`aria-describedby`.
    * Disediakan agar tooltip ID stabil dan unik antar-instance
@@ -42,7 +42,7 @@ export function DeepResearchToggle({
 }: DeepResearchToggleProps) {
   const id = useId();
   const hintId = tooltipId ?? `${id}-hint`;
-  const Icon = icon === "brain" ? Brain : Globe;
+  const Icon = icon === "brain" ? Brain : icon === "bot" ? Bot : Globe;
   const defaults =
     kind === "dive"
       ? {

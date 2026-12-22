@@ -100,6 +100,7 @@
     "retry": "Coba lagi"
   },
   "blocks": {
+    "planTitle": "Rencana",
     "collapse": "Ciutkan",
     "copyPrompt": "Salin prompt",
     "copyPromptError": "Gagal menyalin prompt",
@@ -259,6 +260,8 @@
   "composer": {
     "deepComboHint": "Cari di web dan telusuri sumber lebih dalam",
     "deepThinkHint": "Gunakan reasoning tinggi untuk jawaban ini. Bisa digabung dengan DeepCombo.",
+    "agentHint": "Model bekerja di workspace: buat/edit file dan verifikasi dengan check.",
+    "agentUnavailable": "Workspace belum tersedia di server ini.",
     "attachFile": "Lampirkan file",
     "chars": "{{count}} karakter",
     "chars_one": "",

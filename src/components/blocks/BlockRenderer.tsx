@@ -6,6 +6,7 @@ import { TableBlockView } from "./TableBlockView";
 import { ChartBlockView } from "./ChartBlockView";
 import { CardBlockView } from "./CardBlockView";
 import { ChoicesBlockView } from "./ChoicesBlockView";
+import { PlanBlockView } from "./PlanBlockView";
 import { FileBlockView } from "./FileBlockView";
 import { ImageBlockView } from "./ImageBlockView";
 import { VideoBlockView } from "./VideoBlockView";
@@ -41,6 +42,8 @@ export function BlockRenderer({
       return (
         <ChoicesBlockView block={block} sessionId={sessionId} isLast={isLast} />
       );
+    case "plan":
+      return <PlanBlockView block={block} />;
     case "file":
       return <FileBlockView block={block} />;
     case "image":

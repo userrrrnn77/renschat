@@ -61,9 +61,13 @@ export function ChoicesBlockView({
 
     return (
       <div className="my-4 px-3 py-2 border border-line rounded-lg bg-surface text-sm text-muted">
-        {isRatioContext
-          ? `${t("blocks.ratioImageLabel")} · ${joined}`
-          : `${block.question} · ${joined}`}
+        {block.assumed
+          ? `${t("clarification.assumed", {
+              assumption: block.assumption ?? joined,
+            })}`
+          : isRatioContext
+            ? `${t("blocks.ratioImageLabel")} · ${joined}`
+            : `${block.question} · ${joined}`}
       </div>
     );
   }

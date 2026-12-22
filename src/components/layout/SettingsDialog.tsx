@@ -47,6 +47,14 @@ export function SettingsDialog() {
 
   // ── STATE UNTUK SAVED MEMORY ──
   const [memoryNotes, setMemoryNotes] = useState<SavedNote[]>([]);
+  const topicLabel = (topic: string): string =>
+    ({
+      "profile:stack": "Stack / bahasa",
+      "profile:project": "Proyek",
+      "profile:format": "Format jawaban",
+      "profile:language": "Bahasa",
+      "profile:role": "Peran",
+    })[topic] ?? topic;
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memorySaving, setMemorySaving] = useState(false);
   const [memoryError, setMemoryError] = useState<string | null>(null);
@@ -552,7 +560,7 @@ export function SettingsDialog() {
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0 flex-1">
                                   <p className="text-sm font-medium text-ink wrap-break-word">
-                                    {n.topic}
+                                    {topicLabel(n.topic)}
                                   </p>
                                   <p className="text-xs text-muted mt-1 whitespace-pre-wrap wrap-break-word">
                                     {n.text}
