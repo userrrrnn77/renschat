@@ -20,6 +20,7 @@ import type { ChatMessage, PendingClarification, StreamPhase } from "../types";
 import type { ResearchProgressState } from "./researchProgress";
 import { getToolProgressLabel } from "./toolLabels";
 import { isSilentThinkingGroup } from "./turnActivityView";
+import { activeWaitPhase } from "./streamPhase";
 
 /**
  * Minimal slice of the chat store's `bySession[id]` shape that the resolver
@@ -80,6 +81,18 @@ export function resolveComposerActivity(
   // assistant message (see AssistantMessage). Composer must stay quiet
   // so the same label is not shown twice.
   if (session.phase === "checking_safety") return null;
+
+  // Fase menunggu eksplisit dirender inline di pesan (ThinkingIndicator
+  // + elapsed); composer diam agar label tidak dobel.
+  const lastMsg = session.messages[session.messages.length - 1];
+  if (
+    activeWaitPhase(
+      lastMsg?.role === "assistant" ? lastMsg.activity : undefined,
+      session.phase,
+    )
+  ) {
+    return null;
+  }
 
   const messages = session.messages;
   const last = messages.length > 0 ? messages[messages.length - 1] : null;

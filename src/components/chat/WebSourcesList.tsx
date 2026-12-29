@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Globe } from "lucide-react";
 import {
-  webSourceHostname,
+  groupWebSourcesByDomain,
+  splitWebSourceGroups,
   webSourceStatus,
   type NormalizedWebSource,
+  type WebSourceDomainGroup,
   type WebSourceStatus,
 } from "../../lib/webSources";
 
@@ -16,6 +17,7 @@ interface DisplayGroup {
   primaryStatus: WebSourceStatus;
 }
 
+/** Dipertahankan untuk pemanggil/tes lama; tampilan memakai dedup domain. */
 export function groupByFinalUrl(sources: NormalizedWebSource[]): DisplayGroup[] {
   const map = new Map<string, DisplayGroup>();
   const order: string[] = [];
@@ -25,8 +27,6 @@ export function groupByFinalUrl(sources: NormalizedWebSource[]): DisplayGroup[] 
     const existing = map.get(source.url);
     if (existing) {
       existing.ids.push(source.id);
-      // "read" menang jika URL yang sama dicapai via beberapa hop dan
-      // minimal satu hop berhasil.
       if (status === "read") existing.primaryStatus = "read";
       if (!existing.title && source.title) existing.title = source.title;
       continue;
@@ -42,7 +42,6 @@ export function groupByFinalUrl(sources: NormalizedWebSource[]): DisplayGroup[] 
   }
 
   const groups = order.map((key) => map.get(key)!);
-  // Sumber "read" lebih relevan; taruh di depan.
   groups.sort((a, b) => {
     const aRead = a.primaryStatus === "read" ? 0 : 1;
     const bRead = b.primaryStatus === "read" ? 0 : 1;
@@ -51,84 +50,84 @@ export function groupByFinalUrl(sources: NormalizedWebSource[]): DisplayGroup[] 
   return groups;
 }
 
-function SourceChip({ group }: { group: DisplayGroup }) {
+function SourceChip({ group }: { group: WebSourceDomainGroup }) {
   const { t } = useTranslation();
-  const [faviconOk, setFaviconOk] = useState(true);
-  const host = webSourceHostname(group.url);
-  const displayHost = host.replace(/^www\./, "");
   const isRead = group.primaryStatus === "read";
   const label = group.ids.map((id) => "[" + id + "]").join(" ");
-  const title = group.title.trim() || host;
+  const title = group.title.trim();
+  // Inisial lokal, bukan favicon Google: domain yang dibaca user tidak
+  // bocor ke pihak ketiga hanya karena chip dirender.
+  const initial = (group.domain[0] ?? "?").toUpperCase();
 
   const inner = (
     <>
-      {faviconOk ? (
-        <img
-          src={
-            "https://www.google.com/s2/favicons?domain=" +
-            encodeURIComponent(host) +
-            "&sz=64"
-          }
-          alt=""
-          width={14}
-          height={14}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setFaviconOk(false)}
-          className="h-3.5 w-3.5 shrink-0 rounded-[3px]"
-        />
-      ) : (
-        <Globe className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
-      )}
-      <span className="max-w-40 truncate">{displayHost}</span>
       <span
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 hidden w-64 rounded-lg border border-line bg-surface2 p-2.5 text-left shadow-lg group-hover/chip:block group-focus-visible/chip:block"
+        aria-hidden="true"
+        className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-accent/15 text-[10px] font-semibold text-accent"
       >
-        <span className="block text-xs font-medium text-ink">
-          {label} {title}
-        </span>
-        <span className="mt-1 block truncate text-[11px] text-muted">
-          {host}
-          {!isRead && " · " + t("webResearch.status." + group.primaryStatus)}
-        </span>
+        {initial}
       </span>
+      <span className="max-w-36 truncate font-medium">{group.domain}</span>
+      {title && title !== group.domain && (
+        <span className="max-w-48 truncate text-muted">{title}</span>
+      )}
+      {group.count > 1 && (
+        <span className="shrink-0 rounded-full bg-surface px-1.5 text-[10px] tabular-nums text-muted">
+          ×{group.count}
+        </span>
+      )}
+      {!isRead && (
+        <span className="shrink-0 text-[10px] text-muted">
+          {t("webResearch.status." + group.primaryStatus)}
+        </span>
+      )}
     </>
   );
 
   const className =
-    "group/chip relative inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs transition-colors " +
+    "inline-flex max-w-full items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs transition-colors " +
     (isRead
       ? "bg-surface2 text-ink hover:bg-line focus-visible:outline-accent"
       : "text-muted opacity-70");
+
+  const ariaLabel =
+    label + " " + (title || group.domain) + " (" + group.domain + ")";
 
   return isRead ? (
     <a
       href={group.url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={label + " " + title + " (" + host + ")"}
+      aria-label={ariaLabel}
+      title={title || group.domain}
       className={className}
     >
       {inner}
     </a>
   ) : (
-    <span
-      tabIndex={0}
-      aria-label={label + " " + title + " (" + host + ")"}
-      className={className}
-    >
+    <span tabIndex={0} aria-label={ariaLabel} className={className}>
       {inner}
     </span>
   );
 }
 
-export function WebSourcesList({ sources }: { sources: NormalizedWebSource[] }) {
+export function WebSourcesList({
+  sources,
+  citedIds,
+}: {
+  sources: NormalizedWebSource[];
+  citedIds?: readonly string[];
+}) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
 
-  const groups = useMemo(() => groupByFinalUrl(sources), [sources]);
-  const visible = expanded ? groups : groups.slice(0, 8);
+  const groups = useMemo(() => groupWebSourcesByDomain(sources), [sources]);
+  const { main, rest } = useMemo(
+    () => splitWebSourceGroups(groups, citedIds),
+    [groups, citedIds],
+  );
+  const visibleMain = expanded ? main : main.slice(0, 8);
+  const hiddenCount = Math.max(0, main.length - 8) + rest.length;
 
   if (groups.length === 0) return null;
 
@@ -136,12 +135,18 @@ export function WebSourcesList({ sources }: { sources: NormalizedWebSource[] }) 
     <section aria-label={t("webResearch.sources")} className="min-w-0 space-y-2">
       <h3 className="text-sm font-semibold">{t("webResearch.sources")}</h3>
       <ul className="flex flex-wrap gap-1.5">
-        {visible.map((group) => (
-          <li key={group.key}>
+        {visibleMain.map((group) => (
+          <li key={group.domain} className="min-w-0">
             <SourceChip group={group} />
           </li>
         ))}
-        {groups.length > 8 && (
+        {expanded &&
+          rest.map((group) => (
+            <li key={group.domain} className="min-w-0">
+              <SourceChip group={group} />
+            </li>
+          ))}
+        {hiddenCount > 0 && (
           <li>
             <button
               type="button"
@@ -151,7 +156,7 @@ export function WebSourcesList({ sources }: { sources: NormalizedWebSource[] }) 
             >
               {expanded
                 ? t("webResearch.less")
-                : "+" + (groups.length - 8) + " " + t("webResearch.all")}
+                : "+" + hiddenCount + " " + t("webResearch.all")}
             </button>
           </li>
         )}

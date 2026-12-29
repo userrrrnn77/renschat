@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "bun test",
-    "test:phase15b": "bun test tests/phase15b"
+    "test": "bun test tests/phase15b && bun test --isolate tests/*.test.ts tests/phase11b tests/phase13b tests/phase14b tests/phase2 tests/phase3",
+    "test:phase15b": "bun test --isolate tests/phase15b",
+    "cek" : "tsc --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",

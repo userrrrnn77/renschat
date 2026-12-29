@@ -21,6 +21,7 @@ import {
   XCircle,
   Download,
   Archive,
+  X,
 } from "lucide-react";
 import { useWorkspacePanel } from "../../hooks/useWorkspacePanel";
 import type { WorkspaceJobState } from "../../hooks/useWorkspacePanel";
@@ -30,6 +31,7 @@ import { useUIStore } from "../../store/uiStore";
 import { usePreviewStore } from "../../store/usePreviewStore";
 import { useChatStore } from "../../store/chatStore";
 import { formatBytes } from "../../lib/files";
+import { isJobResultStale, pruneByPaths } from "../../lib/workspacePrune";
 import { cn } from "../../lib/cn";
 
 const WIDTH_KEY = "renschat.workspace.width";
@@ -151,6 +153,8 @@ export function WorkspacePanel({
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [dismissedJobId, setDismissedJobId] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const consoleRef = useRef<HTMLPreElement>(null);
 
   // File dibuat oleh tool saat chat berjalan: sinkronkan begitu stream selesai.
@@ -184,6 +188,17 @@ export function WorkspacePanel({
     () => Object.keys(selected).filter((k) => selected[k]),
     [selected],
   );
+
+  // Pilihan checkbox untuk file yang sudah hilang tidak menumpuk.
+  const filePathsKey = panel.files.map((f) => f.path).join("\n");
+  useEffect(() => {
+    setSelected((prev) => {
+      const next = pruneByPaths(prev, filePathsKey ? filePathsKey.split("\n") : []);
+      return Object.keys(next).length === Object.keys(prev).length
+        ? prev
+        : next;
+    });
+  }, [filePathsKey]);
 
   const outputText =
     latest?.events.map((e) => e.text).join("") || latest?.finalOutput || "";
@@ -241,11 +256,24 @@ export function WorkspacePanel({
       });
     });
 
-  const onExport = () => {
-    const ids = selectedPaths
-      .map((p) => panel.fileIdsByPath[p])
-      .filter(Boolean);
-    if (ids.length === 0) return;
+  const onExport = async () => {
+    setExportError(null);
+    // File terpilih yang belum pernah di-publish tidak punya id:
+    // publish dulu, jangan diam-diam tidak melakukan apa-apa.
+    const ids: string[] = [];
+    for (const path of selectedPaths) {
+      const known = panel.fileIdsByPath[path];
+      if (known) {
+        ids.push(known);
+        continue;
+      }
+      const published = await panel.present(path);
+      if (published) ids.push(published.fileId);
+    }
+    if (ids.length === 0) {
+      setExportError(t("workspace.exportFailed"));
+      return;
+    }
     window.open(
       `${import.meta.env.VITE_API_BASE_URL || ""}/api/workspaces/${sessionId}/export.zip?ids=${ids.join(",")}`,
       "_blank",
@@ -574,17 +602,25 @@ export function WorkspacePanel({
             </span>
             <button
               type="button"
-              onClick={onExport}
+              onClick={() => void guard("export", onExport)}
+              disabled={busy !== null}
               className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 font-medium hover:bg-surface2">
               <Archive className="size-3.5" />
               {t("workspace.exportZip")}
             </button>
           </div>
         )}
+        {exportError && (
+          <p
+            role="alert"
+            className="border-t border-line bg-danger/10 px-4 py-2 text-xs text-danger">
+            {exportError}
+          </p>
+        )}
       </section>
 
       {/* console: hasil job terakhir, tetap tampil setelah selesai */}
-      {latest && (
+      {latest && dismissedJobId !== latest.job.id && (
         <section className="flex max-h-[42%] min-h-0 shrink-0 flex-col border-t border-line bg-codebg">
           <div className="flex items-center gap-2 border-b border-line bg-codehead px-4 py-2 text-xs">
             {(() => {
@@ -610,6 +646,22 @@ export function WorkspacePanel({
               {t(jobStatusLabelKey(latest))}
               {latest.job.exitCode !== null && ` · exit ${latest.job.exitCode}`}
             </span>
+            {latest.done &&
+              isJobResultStale(latest.job.finishedAt, panel.files) && (
+                <span className="shrink-0 rounded bg-warning/10 px-1.5 py-px text-[10px] font-medium text-warning">
+                  {t("workspace.jobStale")}
+                </span>
+              )}
+            {latest.done && (
+              <button
+                type="button"
+                onClick={() => setDismissedJobId(latest.job.id)}
+                title={t("workspace.closeConsole")}
+                aria-label={t("workspace.closeConsole")}
+                className="shrink-0 rounded-md p-1 text-muted hover:bg-surface2 hover:text-ink">
+                <X className="size-3.5" />
+              </button>
+            )}
             {!latest.done && latest.sync?.kind !== "not_found" && (
               <button
                 type="button"

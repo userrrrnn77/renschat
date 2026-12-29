@@ -275,9 +275,9 @@ const EN_LABELS: Record<ToolCategory, LabelPair> = {
     stopped: "Attachment search stopped",
   },
   attachment_read: {
-    running: "Reading attachment {{subject}}…",
-    done: "Reading attachment {{subject}}",
-    error: "Failed to read attachment {{subject}}",
+    running: "Reading the attachment {{subject}}…",
+    done: "Reading the attachment {{subject}}",
+    error: "Failed to read the attachment {{subject}}",
     stopped: "Attachment reading stopped",
   },
   pdf: {
@@ -341,10 +341,10 @@ const DEFAULT_SUBJECT: Record<ToolCategory, { id: string; en: string }> = {
   image: { id: "gambar", en: "image" },
   video: { id: "video", en: "video" },
   search: { id: "informasi", en: "information" },
-  attachment_search: { id: "lampiran", en: "attachments" },
-  attachment_read: { id: "lampiran", en: "attachment" },
+  attachment_search: { id: "", en: "" },
+  attachment_read: { id: "", en: "" },
   pdf: { id: "PDF", en: "PDF" },
-  image_read: { id: "gambar", en: "image" },
+  image_read: { id: "gambar", en: "the image" },
   file: { id: "file", en: "file" },
   ui: { id: "tampilan", en: "view" },
   web: { id: "halaman", en: "page" },
@@ -419,9 +419,17 @@ export function getToolProgressLabel(
     ? EN_LABELS
     : ID_LABELS;
   const pair = table[category];
-  if (status === "error") return pair.error;
-  if (status === "ok") return pair.done;
-  return pair.running;
+  const english = Boolean(language?.toLowerCase().startsWith("en"));
+  const fallback = DEFAULT_SUBJECT[category];
+  const fill = (text: string): string =>
+    text
+      .replace(/\{\{subject\}\}/g, english ? fallback.en : fallback.id)
+      .replace(/\s+/g, " ")
+      .replace(/\s+…/g, "…")
+      .trim();
+  if (status === "error") return fill(pair.error);
+  if (status === "ok") return fill(pair.done);
+  return fill(pair.running);
 }
 
 export function getToolActionLabel(
@@ -436,7 +444,14 @@ export function getToolActionLabel(
   const text = table[category][status];
   const fallback = DEFAULT_SUBJECT[category];
   const target = subject?.trim() || (english ? fallback.en : fallback.id);
-  return text.replace(/\{\{subject\}\}/g, target);
+  // Subject kosong (kategori yang template-nya sudah menyebut objek,
+  // mis. attachment_search "Mencari {{subject}} di lampiran") tidak
+  // boleh menyisakan spasi ganda / spasi sebelum ellipsis.
+  return text
+    .replace(/\{\{subject\}\}/g, target)
+    .replace(/\s+/g, " ")
+    .replace(/\s+…/g, "…")
+    .trim();
 }
 
 export function getToolCategoryCountLabel(

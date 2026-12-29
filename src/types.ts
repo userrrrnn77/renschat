@@ -197,6 +197,9 @@ export type StreamPhase =
   | "retrieving"
   | "generating"
   | "checking_safety"
+  | "verifying"
+  | "revising"
+  | "retrying"
   | null;
 
 /**
@@ -344,11 +347,16 @@ export type StreamEvent =
   | {
       event: "status";
       data: {
-        phase:
+        phase?:
           | "clarifying"
           | "retrieving"
           | "generating"
-          | "checking_safety";
+          | "checking_safety"
+          | "verifying"
+          | "revising"
+          | "retrying";
+        /** Varian defensif: backend dapat mengirim fase di field status. */
+        status?: string;
       };
     }
   | {

@@ -35,6 +35,8 @@ export interface TurnActivity {
   beforeIndex: number;
   kind: ActivityKind;
   state: ActivityState;
+  /** Fase menunggu eksplisit (self-check/revisi/fallback), bila dikirim BE. */
+  waitStatus?: "verifying" | "revising" | "retrying";
   durationMs?: number;
   toolName?: string;
   publicText?: string;
@@ -130,6 +132,10 @@ export function isTurnActivity(value: unknown): value is TurnActivity {
       entry.state === "done" ||
       entry.state === "failed" ||
       entry.state === "stopped") &&
+    (entry.waitStatus === undefined ||
+      entry.waitStatus === "verifying" ||
+      entry.waitStatus === "revising" ||
+      entry.waitStatus === "retrying") &&
     (entry.durationMs === undefined || typeof entry.durationMs === "number") &&
     (entry.toolName === undefined || typeof entry.toolName === "string") &&
     (entry.revision === undefined || typeof entry.revision === "number") &&

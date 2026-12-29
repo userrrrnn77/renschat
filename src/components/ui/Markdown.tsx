@@ -21,9 +21,13 @@ function alignStyle(align: Align): { textAlign?: "left" | "center" | "right" } {
 const MarkdownChunk = memo(function MarkdownChunk({
   source,
   webSources,
+  isStreaming = false,
+  isLast = false,
 }: {
   source: string;
   webSources?: NormalizedWebSource[];
+  isStreaming?: boolean;
+  isLast?: boolean;
 }) {
   const { t } = useTranslation();
   const plugins = useMemo(
@@ -51,6 +55,8 @@ const MarkdownChunk = memo(function MarkdownChunk({
             }
             return (
               <CodeBlockView
+                isStreaming={isStreaming}
+                isLast={isLast}
                 block={{
                   type: "code",
                   language: match?.[1] || "text",
@@ -107,12 +113,22 @@ export function Markdown({
   children,
   className,
   webSources,
+  isStreaming = false,
+  isLast = false,
+  sanitized = false,
 }: {
   webSources?: NormalizedWebSource[];
   children: string;
   className?: string;
+  isStreaming?: boolean;
+  isLast?: boolean;
+  /** true bila pemanggil sudah menjalankan sanitizeAssistantText (hindari sanitize ganda). */
+  sanitized?: boolean;
 }) {
-  const source = useMemo(() => sanitizeAssistantText(children), [children]);
+  const source = useMemo(
+    () => (sanitized ? children : sanitizeAssistantText(children)),
+    [children, sanitized],
+  );
   const chunks = useMemo(() => splitMarkdownChunks(source), [source]);
 
   if (!source) return null;
@@ -120,7 +136,13 @@ export function Markdown({
   return (
     <div className={cn("prose-chat", className)}>
       {chunks.map((chunk, index) => (
-        <MarkdownChunk key={index} source={chunk} webSources={webSources} />
+        <MarkdownChunk
+          key={index}
+          source={chunk}
+          webSources={webSources}
+          isStreaming={isStreaming}
+          isLast={isLast}
+        />
       ))}
     </div>
   );

@@ -79,6 +79,26 @@ function statusLabel(
   return (isEnglish(language) ? STATUS_LABELS.en : STATUS_LABELS.id)[status];
 }
 
+const WAIT_LABELS = {
+  id: {
+    verifying: "Memeriksa jawaban…",
+    revising: "Menyempurnakan jawaban…",
+    retrying: "Model utama bermasalah, mencoba cadangan…",
+  },
+  en: {
+    verifying: "Checking the answer…",
+    revising: "Refining the answer…",
+    retrying: "The main model hit a problem, trying a backup…",
+  },
+} as const;
+
+export function waitPhaseLabel(
+  phase: "verifying" | "revising" | "retrying",
+  language: string | undefined,
+): string {
+  return (isEnglish(language) ? WAIT_LABELS.en : WAIT_LABELS.id)[phase];
+}
+
 function toToolStatus(state: TurnActivity["state"]): ToolActionStatus {
   if (state === "failed") return "error";
   if (state === "done") return "done";
@@ -211,11 +231,15 @@ export function buildActivityGroupSummary(
         },
         undefined,
       );
+      const runningWait = [...thinking]
+        .reverse()
+        .find((entry) => entry.state === "running" && entry.waitStatus);
       details.push({
         id: "thinking-summary",
-        label:
-          latestThinkingNarration?.publicText ??
-          getThinkingActionLabel(toToolStatus(state), language),
+        label: runningWait?.waitStatus
+          ? waitPhaseLabel(runningWait.waitStatus, language)
+          : (latestThinkingNarration?.publicText ??
+            getThinkingActionLabel(toToolStatus(state), language)),
         state,
         durationMs: durationMs > 0 ? durationMs : undefined,
       });

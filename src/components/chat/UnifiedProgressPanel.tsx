@@ -121,23 +121,23 @@ export function UnifiedProgressPanel({
         className="flex w-full items-center justify-between px-4 py-3 hover:bg-surface2 transition-colors focus:outline-none focus-visible:bg-surface2">
         <div className="flex items-center gap-2.5 min-w-0">
           {isFailed ? (
-            <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-danger shrink-0" />
           ) : isPartial ? (
-            <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+            <AlertCircle className="w-4 h-4 text-warning shrink-0" />
           ) : isCancelled ? (
             <Circle className="w-4 h-4 text-muted shrink-0" />
           ) : isDone ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
           ) : (
-            <Loader2 className="w-4 h-4 text-blue-500 animate-spin shrink-0" />
+            <Loader2 className="w-4 h-4 text-accent animate-spin shrink-0" />
           )}
           <span
             className={cn(
               "font-medium truncate",
               isFailed
-                ? "text-red-500"
+                ? "text-danger"
                 : isPartial
-                  ? "text-amber-600 dark:text-amber-400"
+                  ? "text-warning"
                   : isDone
                     ? "text-muted"
                     : "text-ink",
@@ -166,7 +166,7 @@ export function UnifiedProgressPanel({
           {steps.length > 0 && !isDone && !isFailed && (
             <div className="w-full bg-surface2 rounded-full h-1.5 mb-1 overflow-hidden">
               <div
-                className="bg-blue-500 h-1.5 rounded-full transition-all duration-500 ease-out"
+                className="bg-accent h-1.5 rounded-full transition-all duration-500 ease-out"
                 style={{ width: `${percent}%` }}
               />
             </div>
@@ -175,7 +175,7 @@ export function UnifiedProgressPanel({
           {/* Thinking Indicator */}
           {thinking && !thinking.done && (
             <div className="flex items-start gap-2.5">
-              <BrainCircuit className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+              <BrainCircuit className="w-4 h-4 text-accent shrink-0 mt-0.5" />
               <div className="flex flex-col">
                 <span className="text-ink font-medium">
                   {t("chat.progress.thinkingHeader", "Proses Berpikir")}
@@ -204,11 +204,11 @@ export function UnifiedProgressPanel({
                 return (
                   <div key={step.stepId} className="flex items-center gap-2.5">
                     {isDoneStep ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0" />
                     ) : isRunning ? (
-                      <Loader2 className="w-3.5 h-3.5 text-blue-500 animate-spin shrink-0" />
+                      <Loader2 className="w-3.5 h-3.5 text-accent animate-spin shrink-0" />
                     ) : isError ? (
-                      <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0" />
+                      <AlertCircle className="w-3.5 h-3.5 text-danger shrink-0" />
                     ) : (
                       <Circle
                         className={cn(
@@ -234,7 +234,7 @@ export function UnifiedProgressPanel({
           {/* Fallback kalo lagi nyari sumber tapi step belum keisi */}
           {researchProgress && steps.length === 0 && !isDone && (
             <div className="flex items-center gap-2.5 text-xs text-muted">
-              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+              <Sparkles className="w-3.5 h-3.5 text-accent" />
               {t("chat.progress.preparing", "Menyiapkan pencarian...")}
             </div>
           )}

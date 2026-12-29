@@ -12,14 +12,20 @@ const MAX_CHARS = 2200;
 export function TextBlockView({
   block,
   isStreaming,
+  isLast = false,
   webSources,
 }: {
   webSources?: NormalizedWebSource[];
   block: TextBlock;
   isStreaming: boolean;
+  isLast?: boolean;
 }) {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
+  // Turn terakhir tetap expanded: jawaban yang baru selesai tidak boleh
+  // tiba-tiba ciut ke 30 baris. Turn lama tetap bisa ciut (desain lama),
+  // dan user tetap bisa menciutkan turn terakhir manual lewat tombol.
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
+  const expanded = userExpanded ?? isLast;
 
   const cleanMarkdown = useMemo(
     () => sanitizeAssistantText(block.markdown),
@@ -40,12 +46,18 @@ export function TextBlockView({
 
   return (
     <div className="relative">
-      <Markdown webSources={webSources}>{displayContent}</Markdown>
+      <Markdown
+        webSources={webSources}
+        isStreaming={isStreaming}
+        isLast={isLast}
+        sanitized>
+        {displayContent}
+      </Markdown>
       {canCollapse && (
         <div className="mt-2 flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setExpanded((v) => !v)}
+            onClick={() => setUserExpanded(!expanded)}
             className="text-sm font-medium text-accent hover:text-accent-hover transition-colors">
             {expanded ? t("blocks.collapse") : t("blocks.readMore")}
           </button>

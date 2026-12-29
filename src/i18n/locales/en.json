@@ -74,12 +74,14 @@
         "pending": "Pending",
         "processing": "Processing",
         "ready": "Ready",
-        "failed": "Failed"
+        "failed": "Failed",
+        "stuck": "Stuck (>90s)"
       },
       "rejectImage": "Image files are not allowed here.",
       "rejectVideo": "Video files are not allowed here.",
       "wait": "Wait for uploads to finish.",
-      "removeFailed": "Remove failed files before starting chat."
+      "removeFailed": "Remove failed files before starting chat.",
+      "stuckHint": "The file has been stuck for more than 90 seconds. Try deleting it and then re-uploading."
     },
     "prompt": {
       "title": "First prompt",
@@ -139,7 +141,8 @@
       "thinking": "Thinking...",
       "thinkingHeader": "Thinking Process",
       "thinkingDesc": "Analyzing context and formulating strategy...",
-      "preparing": "Preparing search..."
+      "preparing": "Preparing search...",
+      "partial": "Partially complete"
     },
     "activity": {
       "thinkingRunning": "Thinking…",
@@ -150,7 +153,9 @@
       "workedFor": "Worked for {{duration}}",
       "detailsLabel": "Activity details",
       "expand": "Show details",
-      "collapse": "Hide details"
+      "collapse": "Hide details",
+      "jobPending": "pending",
+      "jobPendingHint": "Job still running; see workspace panel for status"
     },
     "turnReceived": "Your request was recorded. Reload the conversation to see any saved result.",
     "commandNotExecuted": "The requested command did not run. Try sending it again.",
@@ -196,7 +201,14 @@
       "sources": "Sources:",
       "thinking": "Thinking",
       "waiting": "Waiting for your answer"
-    }
+    },
+    "wait": {
+      "verifying": "Checking the answer…",
+      "revising": "Refining the answer…",
+      "retrying": "The main model hit a problem, trying a backup…",
+      "attempt": "(attempt {{attempt}})"
+    },
+    "fileSources": "File sources"
   },
   "auth": {
     "welcomeBackTitle": "Welcome back.",
@@ -238,7 +250,8 @@
     "seconds_other": "",
     "send": "Send",
     "sending": "Sending...",
-    "timeout": "Time's up. Send a message to continue."
+    "timeout": "Time's up. Send a message to continue.",
+    "assumed": "Assumed: {{assumption}}"
   },
   "common": {
     "skipToContent": "Skip to main content",
@@ -255,7 +268,8 @@
     "save": "Save",
     "minute": "{{count}}m",
     "minuteSecond": "{{m}}m {{s}}s",
-    "second": "{{count}}s"
+    "second": "{{count}}s",
+    "stop": "Stop"
   },
   "composer": {
     "deepComboHint": "Search the web and dig deeper into sources",
@@ -287,7 +301,8 @@
       "generic": "Could not send the message. Try again."
     },
     "waitingCommit": "Waiting for the server to store your message…",
-    "preparingSession": "Preparing session…"
+    "preparingSession": "Preparing session…",
+    "pasteTooLongWarning": "The pasted text exceeds 100,000 characters; sending may be rejected or converted into a file attachment."
   },
   "donation": {
     "alreadyDonated": "Already donated but credits not added? Claim here",
@@ -312,7 +327,8 @@
     "title": "Donation (not active)",
     "txId": "Ko-fi transaction ID (kofi_transaction_id)",
     "txIdDesc": "See in the Ko-fi confirmation email or in the Donation History page.",
-    "yourCode": "Your donation code"
+    "yourCode": "Your donation code",
+    "supportOnly": "Donations are optional support for RensChat; every feature stays free."
   },
   "errors": {
     "mediaDisabled": "Media generation is currently unavailable.",
@@ -343,7 +359,10 @@
     "busy": "Server is busy processing another request. Try again in a moment.",
     "entitlementRequired": "This feature requires additional access.",
     "quotaTokens": "Daily token quota reached. Try again after UTC midnight.",
-    "providerTimeout": "The AI provider hasn't responded yet. Please try again in a moment."
+    "providerTimeout": "The AI provider hasn't responded yet. Please try again in a moment.",
+    "safetyInputTooLong": "Your input is too long for the safety check. Shorten the message or attachments, then try again.",
+    "internal": "An internal server error occurred. Please try again in a moment.",
+    "mediaToolNotExecuted": "Media generation was not run yet. Please send your request again."
   },
   "feedback": {
     "ariaUp": "Thumbs up",
@@ -515,7 +534,8 @@
     "privacy": "Privacy",
     "rename": "Rename",
     "terms": "Terms & Conditions",
-    "unpin": "Unpin"
+    "unpin": "Unpin",
+    "openSidebar": "Open sidebar"
   },
   "personality": {
     "auto": "Automatic",
@@ -567,7 +587,15 @@
     "loadTextFail": "Failed to load text",
     "noPreview": "Preview not available for this file type.",
     "tabCode": "Code",
-    "tabPreview": "Preview"
+    "tabPreview": "Preview",
+    "excelCacheMissing": "Cache unavailable",
+    "fitWidth": "Fit width",
+    "loading": "Loading preview…",
+    "pageBadge": "Page {{page}} / {{total}}",
+    "slideBadge": "Slide {{page}} / {{total}}",
+    "waitingUpload": "Preview is available after the upload finishes. Please retry once the file is saved.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
   },
   "sidebar": {
     "selectChats": "Select chats",
@@ -693,7 +721,11 @@
     "queued": "Queued…",
     "remove": "Remove",
     "retry": "Retry",
-    "uploading": "Uploading"
+    "uploading": "Uploading",
+    "indexing": "Indexing…",
+    "indexReady": "Searchable",
+    "indexFailed": "Indexing failed",
+    "indexDisabled": "Not indexed"
   },
   "usage": {
     "dailyMedia": "Daily media",
@@ -833,6 +865,34 @@
       "quota": "Quota exceeded",
       "failed": "Failed",
       "succeeded": "Succeeded"
+    },
+    "expand": "Open workspace",
+    "resize": "Resize panel",
+    "refresh": "Reload",
+    "collapse": "Collapse",
+    "discardConfirm": "Delete for sure?",
+    "files": "Files",
+    "emptyTitle": "No files yet",
+    "noOutput": "(no output)",
+    "waitingOutput": "Waiting for output…",
+    "jobStale": "Stale result",
+    "closeConsole": "Close console",
+    "exportFailed": "Export failed: the selected files could not be published yet. Try again."
+  },
+  "skyvern": {
+    "title": "Skyvern research",
+    "runningHint": "The workflow is running; this can take a few minutes.",
+    "periodLabel": "Period",
+    "openReport": "Open report",
+    "emptyPeriodHint": "Try another period, for example a different month or quarter.",
+    "refresh": "Reload status",
+    "retry": "Retry this period",
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
     }
   }
 }

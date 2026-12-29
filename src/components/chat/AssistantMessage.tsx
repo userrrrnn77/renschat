@@ -15,8 +15,17 @@ import {
   redactForUser,
   sanitizeAssistantText,
 } from "../../lib/sanitizeAssistantText";
-import { errorI18nKey, errorKind, isRetryable } from "../../lib/errorMessages";
+import {
+  errorI18nKey,
+  errorKind,
+  isDuplicateErrorText,
+  isRetryable,
+  isUnmappedErrorCode,
+} from "../../lib/errorMessages";
 import { WebSourcesList } from "./WebSourcesList";
+import { SourcesList } from "./SourcesList";
+import { ThinkingIndicator } from "./ThinkingIndicator";
+import { activeWaitPhase, waitPhaseKey } from "../../lib/streamPhase";
 import { RatingWidget } from "./RatingWidget";
 import { SkyvernJobCard } from "./SkyvernJobCard";
 import { useSkyvernStore } from "../../store/skyvernStore";
@@ -99,12 +108,16 @@ export function AssistantMessage({
     if (!message.error) return null;
     const fallback = redactForUser(message.error.message);
 
-    if (message.error.code === "COMMAND_NOT_EXECUTED") {
-      return t("chat.commandNotExecuted");
-    }
-
     if (message.error.code === "FILE_ACTION_INCOMPLETE") {
       return t("chat.fileActionIncomplete");
+    }
+    // Kode tak dikenal: pesan spesifik backend menang atas banner generik.
+    if (
+      isUnmappedErrorCode(message.error.code) &&
+      fallback &&
+      fallback !== message.error.code
+    ) {
+      return fallback;
     }
     const key = errorI18nKey(message.error.code);
     const translated = t(key);
@@ -242,7 +255,26 @@ export function AssistantMessage({
           </div>
         )}
 
-      {isStreaming && message.streamStalled && (
+      {isStreaming &&
+        !pendingClarification &&
+        (() => {
+          const wait = activeWaitPhase(message.activity, session?.phase);
+          if (!wait) return null;
+          // Label retrying hanya selama belum ada output terlihat;
+          // sesudahnya spinner activity yang mengambil alih.
+          if (wait === "retrying" && hasVisibleOutput) return null;
+          return (
+            <ThinkingIndicator
+              phase={wait}
+              waitKey={`${waitPhaseKey(message.activity, session?.phase) ?? wait}:${session?.phaseAttempt ?? ""}`}
+              attempt={session?.phaseAttempt}
+            />
+          );
+        })()}
+
+      {isStreaming &&
+        message.streamStalled &&
+        !activeWaitPhase(message.activity, session?.phase) && (
         <div
           role="status"
           aria-live="polite"
@@ -306,6 +338,18 @@ export function AssistantMessage({
             if (item.block.type === "plan" && item.key !== lastPlanKey) {
               return null;
             }
+            // Banner error sudah menampilkan pesan ini; blok teks yang
+            // persis sama tidak tampil dobel.
+            if (
+              item.block.type === "text" &&
+              localizedError &&
+              isDuplicateErrorText(
+                sanitizeAssistantText(item.block.markdown),
+                localizedError,
+              )
+            ) {
+              return null;
+            }
             return (
               <div key={item.key}>
                 <BlockRenderer
@@ -321,8 +365,20 @@ export function AssistantMessage({
         })()}
       </div>
 
+      {!!message.sources?.length && (
+        <SourcesList sources={message.sources} />
+      )}
+
       {!!message.webSources?.length && (
-        <WebSourcesList key={message.id} sources={message.webSources} />
+        <WebSourcesList
+          key={message.id}
+          sources={message.webSources}
+          citedIds={message.blocks.flatMap((b) =>
+            b.type === "text"
+              ? [...b.markdown.matchAll(/\[(w\d+)\]/g)].map((m) => m[1])
+              : [],
+          )}
+        />
       )}
 
       {showMediaProgress && (

@@ -46,9 +46,9 @@ export function SkyvernJobCard({
             : t("skyvern.status.cancelled", "Dibatalkan");
 
   const headerIcon = isRunning ? (
-    <Loader2 className="w-4 h-4 animate-spin text-blue-500 shrink-0" />
+    <Loader2 className="w-4 h-4 animate-spin text-accent shrink-0" />
   ) : job.status === "succeeded" ? (
-    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+    <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
   ) : job.status === "cancelled" ? (
     <XCircle className="w-4 h-4 text-muted shrink-0" />
   ) : (

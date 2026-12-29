@@ -7,6 +7,12 @@ import { useToastStore } from "./toastStore";
 import { api, ApiError, fetchApi, fetchApiResponse } from "../lib/api";
 import { parseSse } from "../lib/sse";
 import { normalizeWebSources } from "../lib/webSources";
+import {
+  activeWaitPhase,
+  normalizeTurnActivity,
+  parseStreamPhase,
+  parseWaitAttempt,
+} from "../lib/streamPhase";
 import type {
   ChatMessage,
   GenerationInput,
@@ -139,6 +145,8 @@ interface ChatState {
       lastSendId?: string;
       streaming: boolean;
       phase: StreamPhase;
+      /** Attempt fallback (retrying), 1-based; null di fase lain. */
+      phaseAttempt?: number | null;
       pendingClarification: PendingClarification | null;
       researchProgress: ResearchProgressState | null;
     }
@@ -200,7 +208,6 @@ import {
   closeRunningActivities,
   endLegacyThinking,
   endLegacyTool,
-  isTurnActivity,
   mergeActivityUpdate,
   startLegacyThinking,
   startLegacyTool,
@@ -223,7 +230,12 @@ export function mapServerMessage(m: ServerMessage): ChatMessage {
     ...(m.sources !== undefined ? { sources: m.sources } : {}),
     ...(webSources !== undefined ? { webSources } : {}),
     ...(m.activity !== undefined
-      ? { activity: m.activity, activitySource: "server" as const }
+      ? {
+          activity: m.activity
+            .map((a) => normalizeTurnActivity(a))
+            .filter((a): a is TurnActivity => a !== null),
+          activitySource: "server" as const,
+        }
       : {}),
     ...(m.truncated ? { truncated: true } : {}),
     ...(m.limitReason ? { limitReason: m.limitReason } : {}),
@@ -1613,7 +1625,19 @@ async function consumeStream(
     );
   };
   const watchdog = setInterval(() => {
-    if (Date.now() - lastSemanticAt >= STALL_AFTER_MS) setStalled(true);
+    if (Date.now() - lastSemanticAt < STALL_AFTER_MS) return;
+    // Fase menunggu eksplisit (verifying/revising/retrying) adalah bukti
+    // server bekerja, bukan diam: jangan tuduh server tidak merespons
+    // selama status itu aktif, walau tidak ada delta >20 detik.
+    const session = get().bySession[sessionId];
+    const msg = session?.messages.find(
+      (m) => m.id === assistantIdRef.current,
+    );
+    if (activeWaitPhase(msg?.activity, session?.phase)) {
+      setStalled(false);
+      return;
+    }
+    setStalled(true);
   }, 5_000);
 
   function doFlush(): void {
@@ -1636,28 +1660,15 @@ async function consumeStream(
   function schedule(): void {
     if (scheduled) return;
     scheduled = true;
-    const isVisible =
-      typeof document === "undefined" || document.visibilityState === "visible";
-    if (isVisible && typeof requestAnimationFrame === "function") {
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        doFlush();
-      });
-      // rAF bisa kelaparan di main thread sibuk; timer ini menjamin
-      // delta tampil paling lambat 100 ms. doFlush membersihkan
-      // keduanya, jadi yang kalah tidak menembak dua kali.
-      timeoutId = setTimeout(() => {
-        timeoutId = null;
-        doFlush();
-      }, 100);
-    } else {
-      // Hidden tab: rAF tidak akan menembak; pakai setTimeout agar
-      // pesan tetap selesai tanpa menunggu frame.
-      timeoutId = setTimeout(() => {
-        timeoutId = null;
-        doFlush();
-      }, 16);
-    }
+    // Throttle render ~50 ms: flush per frame (rAF ~16 ms) membuat
+    // markdown + highlight dirender ulang jauh lebih sering daripada
+    // yang bisa dibaca mata, dan biayanya O(n) per flush. Delta pertama
+    // tetap langsung tampil (jalur sawFirstDelta), event struktural
+    // tetap flush seketika lewat doFlush() di loop event.
+    timeoutId = setTimeout(() => {
+      timeoutId = null;
+      doFlush();
+    }, 50);
   }
 
   function pushDelta(
@@ -1897,17 +1908,24 @@ function handleEvent(
       }
       return;
     }
-    case "status":
+    case "status": {
+      // Defensif: fase boleh datang di phase/status/state; nilai tak
+      // dikenal diabaikan (phase lama dipertahankan), bukan ditampilkan.
+      const phase = parseStreamPhase(payload);
+      if (!phase) return;
       set((s) => ({
         bySession: {
           ...s.bySession,
           [sessionId]: {
             ...s.bySession[sessionId],
-            phase: payload.phase as StreamPhase,
+            phase: phase as StreamPhase,
+            phaseAttempt:
+              phase === "retrying" ? parseWaitAttempt(payload) : null,
           },
         },
       }));
       return;
+    }
     case "clarification.needed":
       set((s) => ({
         bySession: {
@@ -1969,11 +1987,12 @@ function handleEvent(
 
   switch (event) {
     case "activity.upsert": {
-      const incoming = isTurnActivity(payload)
-        ? payload
-        : isTurnActivity((payload as { activity?: unknown }).activity)
-          ? (payload as { activity: TurnActivity }).activity
-          : null;
+      // Defensif terhadap varian fase menunggu (status/kind/state =
+      // verifying/revising/retrying, id unik per attempt); bentuk tak
+      // valid/tak dikenal diabaikan aman.
+      const incoming =
+        normalizeTurnActivity(payload) ??
+        normalizeTurnActivity((payload as { activity?: unknown }).activity);
       if (!incoming) return;
 
       // Saat event baru dan lama hadir sekaligus, representasi server
@@ -2131,6 +2150,7 @@ function handleEvent(
             [sessionId]: {
               ...cur,
               phase: null,
+              phaseAttempt: null,
               pendingClarification: null,
               messages: cur.messages.map((m) =>
                 m.id === assistantId

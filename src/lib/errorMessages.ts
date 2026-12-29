@@ -55,11 +55,16 @@ export function errorKind(code: string | undefined): ErrorKind {
     case "HTTP_503":
     case "PROVIDER_ERROR":
     case "STREAM_ERROR":
+    case "UNKNOWN_ERROR":
+    case "INTERNAL":
+    case "INTERNAL_ERROR":
+    case "COMMAND_NOT_EXECUTED":
       return "provider";
     case "INSUFFICIENT_CREDITS":
     case "ENTITLEMENT_REQUIRED":
       return "credits";
     case "MEDIA_DISABLED":
+    case "MEDIA_TOOL_NOT_EXECUTED":
       return "media";
     case "QUOTA_EXCEEDED":
     case "PAYLOAD_TOO_LARGE":
@@ -76,6 +81,9 @@ export function errorKind(code: string | undefined): ErrorKind {
       return "auth";
     case "COMMAND_INVALID_INPUT":
     case "VALIDATION_ERROR":
+    // Input kepanjangan untuk safety check: mengulang input yang sama
+    // pasti gagal lagi, jadi validation (tidak retryable), bukan unknown.
+    case "SAFETY_INPUT_TOO_LONG":
       return "validation";
     default:
       return "unknown";
@@ -89,6 +97,10 @@ export function errorKind(code: string | undefined): ErrorKind {
  * mengubah hasilnya dan bisa memicu side effect berulang.
  */
 export function isRetryable(code: string | undefined): boolean {
+  // Belum dieksekusi = aman diulang walau kind-nya media/provider.
+  if (code === "MEDIA_TOOL_NOT_EXECUTED" || code === "COMMAND_NOT_EXECUTED") {
+    return true;
+  }
   const k = errorKind(code);
   return (
     k === "network" ||
@@ -101,6 +113,16 @@ export function isRetryable(code: string | undefined): boolean {
 
 export function errorI18nKey(code: string | undefined): string {
   switch (code) {
+    case "SAFETY_INPUT_TOO_LONG":
+      return "errors.safetyInputTooLong";
+    case "UNKNOWN_ERROR":
+    case "INTERNAL":
+    case "INTERNAL_ERROR":
+      return "errors.internal";
+    case "MEDIA_TOOL_NOT_EXECUTED":
+      return "errors.mediaToolNotExecuted";
+    case "COMMAND_NOT_EXECUTED":
+      return "chat.commandNotExecuted";
     case "MEDIA_DISABLED":
       return "errors.mediaDisabled";
     case "COMMAND_INVALID_INPUT":
@@ -142,4 +164,26 @@ export function errorI18nKey(code: string | undefined): string {
     default:
       return `errors.${errorKind(code)}`;
   }
+}
+
+/**
+ * True bila kode tidak dikenal pemetaan di atas: UI harus menampilkan
+ * pesan spesifik backend (setelah redaksi), bukan banner generik
+ * "terjadi kesalahan" yang menimpanya.
+ */
+export function isUnmappedErrorCode(code: string | undefined): boolean {
+  return errorKind(code) === "unknown";
+}
+
+/**
+ * True bila teks blok assistant persis mengulang pesan error: banner
+ * error saja cukup, blok yang sama tidak perlu tampil dobel.
+ */
+export function isDuplicateErrorText(
+  blockText: string,
+  errorMessage: string | undefined,
+): boolean {
+  const a = blockText.trim().replace(/\s+/g, " ");
+  const b = (errorMessage ?? "").trim().replace(/\s+/g, " ");
+  return a.length > 0 && a === b;
 }

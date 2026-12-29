@@ -43,6 +43,22 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: Props) {
       break;
   }
 
+  // Status indeks tampil sebagai teks di chip, bukan disembunyikan:
+  // user perlu tahu file sudah bisa dicari model atau belum.
+  const indexLabel =
+    attachment.state === "ready"
+      ? attachment.indexStatus === "pending" ||
+        attachment.indexStatus === "indexing"
+        ? t("upload.indexing")
+        : attachment.indexStatus === "ready"
+          ? t("upload.indexReady")
+          : attachment.indexStatus === "failed"
+            ? t("upload.indexFailed")
+            : attachment.indexStatus === "disabled"
+              ? t("upload.indexDisabled")
+              : undefined
+      : undefined;
+
   const removeLabel = t(busy ? "upload.cancelUpload" : "upload.remove");
   const actionClass =
     "grid size-6 place-items-center rounded-full border border-line bg-surface text-muted shadow-sm hover:bg-surface2 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
@@ -61,8 +77,16 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: Props) {
         size={attachment.size}
         localFile={attachment.file}
         localUrl={attachment.localUrl}
-        status={status}
+        status={status ?? indexLabel}
       />
+      {failed && attachment.error && (
+        <p role="alert" className="mt-1 max-w-64 text-xs text-danger">
+          {attachment.error}
+        </p>
+      )}
+      {!failed && indexLabel && status && (
+        <p className="mt-1 text-xs text-muted">{indexLabel}</p>
+      )}
 
       <div className="absolute top-1 right-1 flex gap-1">
         {failed && (

@@ -150,3 +150,90 @@ export function citationPlugin(sources: NormalizedWebSource[]) {
   }
   return () => visit;
 }
+
+export interface WebSourceDomainGroup {
+  /** Domain ternormalisasi: lowercase, tanpa www., tanpa titik akhir. */
+  domain: string;
+  title: string;
+  /** URL representatif (sumber read pertama, atau yang pertama). */
+  url: string;
+  ids: string[];
+  count: number;
+  primaryStatus: WebSourceStatus;
+}
+
+export function normalizeWebDomain(url: string): string {
+  return webSourceHostname(url)
+    .toLowerCase()
+    .replace(/^www\./, "")
+    .replace(/\.$/, "");
+}
+
+/**
+ * Dedup chip sitasi per domain ternormalisasi (bukan per URL): lima
+ * halaman dari domain yang sama = satu chip dengan hitungan. Id sitasi
+ * semua dipertahankan agar [wN] tetap terpetakan.
+ */
+export function groupWebSourcesByDomain(
+  sources: NormalizedWebSource[],
+): WebSourceDomainGroup[] {
+  const map = new Map<string, WebSourceDomainGroup>();
+  const order: string[] = [];
+  for (const source of sources) {
+    const domain = normalizeWebDomain(source.url);
+    if (!domain) continue;
+    const status = webSourceStatus(source);
+    const existing = map.get(domain);
+    if (existing) {
+      existing.ids.push(source.id);
+      existing.count = existing.ids.length;
+      if (status === "read" && existing.primaryStatus !== "read") {
+        existing.primaryStatus = "read";
+        existing.url = source.url;
+        if (source.title) existing.title = source.title;
+      } else if (!existing.title && source.title) {
+        existing.title = source.title;
+      }
+      continue;
+    }
+    map.set(domain, {
+      domain,
+      title: source.title,
+      url: source.url,
+      ids: [source.id],
+      count: 1,
+      primaryStatus: status,
+    });
+    order.push(domain);
+  }
+  const groups = order.map((key) => map.get(key)!);
+  groups.sort((a, b) => {
+    const aRead = a.primaryStatus === "read" ? 0 : 1;
+    const bRead = b.primaryStatus === "read" ? 0 : 1;
+    return aRead - bRead;
+  });
+  return groups;
+}
+
+/**
+ * Daftar utama hanya grup yang benar-benar tersitasi di jawaban dan
+ * terbaca, bila data sitasi tersedia; sisanya di balik "tampilkan
+ * semua". Tanpa data sitasi, grup read adalah daftar utama. Bila
+ * penyaringan mengosongkan daftar padahal ada grup read, grup read
+ * tetap ditampilkan (jangan sembunyikan semua sumber).
+ */
+export function splitWebSourceGroups(
+  groups: WebSourceDomainGroup[],
+  citedIds: readonly string[] | undefined,
+): { main: WebSourceDomainGroup[]; rest: WebSourceDomainGroup[] } {
+  const cited = new Set(citedIds ?? []);
+  const isMain = (g: WebSourceDomainGroup): boolean =>
+    g.primaryStatus === "read" &&
+    (cited.size === 0 || g.ids.some((id) => cited.has(id)));
+  let main = groups.filter(isMain);
+  if (main.length === 0) {
+    main = groups.filter((g) => g.primaryStatus === "read");
+  }
+  const mainSet = new Set(main);
+  return { main, rest: groups.filter((g) => !mainSet.has(g)) };
+}

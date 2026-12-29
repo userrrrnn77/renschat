@@ -161,6 +161,7 @@ export function Composer({
   const [isPreparing, setIsPreparing] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pasteWarning, setPasteWarning] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isNew || !userId) return;
@@ -889,13 +890,32 @@ export function Composer({
       }
     }
 
+    const text = e.clipboardData.getData("text");
+    if (text.length > 100_000) {
+      setPasteWarning(t("composer.pasteTooLongWarning"));
+    }
+
     if (imageFiles.length > 0) {
       e.preventDefault();
       processFiles(imageFiles);
+      // Clipboard bisa memuat gambar DAN teks: teksnya jangan dibuang
+      // diam-diam hanya karena gambar ditangani duluan.
+      if (text) {
+        if (text.length > 500 || text.split("\n").length > 10) {
+          addPastedText(key, text);
+        } else {
+          const el = textareaRef.current;
+          const start = el?.selectionStart ?? draft.text.length;
+          const end = el?.selectionEnd ?? draft.text.length;
+          setText(
+            key,
+            draft.text.slice(0, start) + text + draft.text.slice(end),
+          );
+        }
+      }
       return;
     }
 
-    const text = e.clipboardData.getData("text");
     if (text.length > 500 || text.split("\n").length > 10) {
       e.preventDefault();
       addPastedText(key, text);
@@ -905,10 +925,18 @@ export function Composer({
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value;
 
+    if (val.length > 100_000) {
+      setPasteWarning(t("composer.pasteTooLongWarning"));
+    }
+
+    // Konversi teks besar ke pastedText hanya bila draft kosong:
+    // mengosongkan draft yang sudah ada bisa membuang tulisan user
+    // diam-diam (mis. drag-drop/autofill yang melewati onPaste).
+    // Bila draft tidak kosong, teks tetap di textarea apa adanya.
     if (
       val.length > 800 &&
       val.split("\n").length > 15 &&
-      !val.includes(draft.text)
+      draft.text.length === 0
     ) {
       setText(key, "");
       addPastedText(key, val);
@@ -1149,8 +1177,15 @@ export function Composer({
         <div className="text-center mt-2 text-[11px] text-muted">{status}</div>
       )}
       {error && (
-        <div className="text-center mt-2 text-xs text-red-500" role="alert">
+        <div className="text-center mt-2 text-xs text-danger" role="alert">
           {error}
+        </div>
+      )}
+      {pasteWarning && (
+        <div
+          className="text-center mt-2 text-xs text-warning"
+          role="status">
+          {pasteWarning}
         </div>
       )}
 

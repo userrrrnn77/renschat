@@ -8,14 +8,17 @@ import type { CodeBlock } from "../../types";
 export function CodeBlockView({
   block,
   isStreaming = false,
+  isLast = false,
 }: {
   block: CodeBlock;
   isStreaming?: boolean;
+  isLast?: boolean;
 }) {
   const { t } = useTranslation();
 
   const [copied, setCopied] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
+  const expanded = userExpanded ?? isLast;
   const lines = useMemo(
     () => (isStreaming ? [] : block.content.split("\n")),
     [isStreaming, block.content],
@@ -84,7 +87,7 @@ export function CodeBlockView({
       </div>
       {isLong && (
         <button
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => setUserExpanded(!expanded)}
           className="w-full py-2 bg-codehead text-xs text-muted hover:text-ink border-t border-line transition-colors">
           {expanded ? t("blocks.collapse") : t("blocks.expand")}
         </button>

@@ -28,6 +28,7 @@ import {
   type WorkspaceJobState,
 } from "../lib/workspaceJobPolling";
 import { workspaceJobMonitors } from "../lib/workspaceJobMonitors";
+import { pruneByPaths, pruneJobs } from "../lib/workspacePrune";
 import type {
   WorkspaceFileEntry,
   WorkspaceJobView,
@@ -230,6 +231,11 @@ export function useWorkspacePanel(sessionId: string | null) {
           next.files = filesRes.value.items;
           next.status = filesRes.value.workspaceStatus;
           next.filesError = null;
+          // File yang hilang: id publish lamanya tidak dipertahankan.
+          next.fileIdsByPath = pruneByPaths(
+            prev.fileIdsByPath,
+            filesRes.value.items.map((f) => f.path),
+          );
         } else {
           // Daftar file lama dipertahankan; yang tampil error + retry,
           // bukan "kosong sehat".
@@ -240,7 +246,13 @@ export function useWorkspacePanel(sessionId: string | null) {
           for (const job of jobsRes.value.items) {
             jobs[job.id] = makeJobState(job, prev.jobs[job.id]);
           }
-          next.jobs = jobs;
+          // Prune: terminal lama di luar daftar server / melebihi batas
+          // dibuang; job belum terminal (termasuk enqueue lokal yang
+          // belum terdaftar) tetap dipertahankan.
+          next.jobs = pruneJobs(
+            jobs,
+            new Set(jobsRes.value.items.map((j) => j.id)),
+          );
           next.error = null;
         } else {
           next.error = errorText(jobsRes.reason);
@@ -405,10 +417,10 @@ export function useWorkspacePanel(sessionId: string | null) {
         setState((prev) => ({
           ...prev,
           error: null,
-          jobs: {
+          jobs: pruneJobs({
             ...prev.jobs,
             [job.id]: makeJobState(job, prev.jobs[job.id]),
-          },
+          }),
         }));
         if (isTerminalStatus(job.status)) {
           void loadTerminalOutput(scope, job.id);

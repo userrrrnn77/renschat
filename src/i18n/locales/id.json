@@ -74,12 +74,14 @@
         "pending": "Menunggu",
         "processing": "Diproses",
         "ready": "Siap",
-        "failed": "Gagal"
+        "failed": "Gagal",
+        "stuck": "Macet (>90 dtk)"
       },
       "rejectImage": "File gambar tidak diizinkan di sini.",
       "rejectVideo": "File video tidak diizinkan di sini.",
       "wait": "Tunggu unggahan selesai.",
-      "removeFailed": "Hapus file yang gagal sebelum memulai chat."
+      "removeFailed": "Hapus file yang gagal sebelum memulai chat.",
+      "stuckHint": "File macet lebih dari 90 detik. Coba hapus lalu unggah ulang."
     },
     "prompt": {
       "title": "Prompt pertama",
@@ -139,7 +141,8 @@
       "thinking": "Proses Berpikir...",
       "thinkingHeader": "Proses Berpikir",
       "thinkingDesc": "Menganalisis konteks dan menyusun strategi...",
-      "preparing": "Menyiapkan pencarian..."
+      "preparing": "Menyiapkan pencarian...",
+      "partial": "Sebagian selesai (parsial)"
     },
     "activity": {
       "thinkingRunning": "Berpikir…",
@@ -150,7 +153,9 @@
       "workedFor": "Dikerjakan selama {{duration}}",
       "detailsLabel": "Detail aktivitas",
       "expand": "Buka detail",
-      "collapse": "Tutup detail"
+      "collapse": "Tutup detail",
+      "jobPending": "tertunda",
+      "jobPendingHint": "Job masih berjalan; lihat panel workspace untuk status"
     },
     "turnReceived": "Permintaan sudah tercatat. Muat ulang percakapan untuk melihat hasil yang sudah tersimpan.",
     "commandNotExecuted": "Perintah yang diminta belum dijalankan. Coba kirim ulang.",
@@ -196,7 +201,14 @@
       "sources": "Sumber:",
       "thinking": "Berpikir",
       "waiting": "Menunggu jawabanmu"
-    }
+    },
+    "wait": {
+      "verifying": "Memeriksa jawaban…",
+      "revising": "Menyempurnakan jawaban…",
+      "retrying": "Model utama bermasalah, mencoba cadangan…",
+      "attempt": "(percobaan {{attempt}})"
+    },
+    "fileSources": "Sumber file"
   },
   "auth": {
     "welcomeBackTitle": "Selamat datang kembali.",
@@ -238,7 +250,8 @@
     "seconds_other": "",
     "send": "Kirim",
     "sending": "Mengirim…",
-    "timeout": "Waktu habis. Kirim pesan lagi untuk melanjutkan."
+    "timeout": "Waktu habis. Kirim pesan lagi untuk melanjutkan.",
+    "assumed": "Diasumsikan: {{assumption}}"
   },
   "common": {
     "skipToContent": "Lewati ke konten utama",
@@ -255,7 +268,8 @@
     "save": "Simpan",
     "minute": "{{count}} mnt",
     "minuteSecond": "{{m}} mnt {{s}} dtk",
-    "second": "{{count}} dtk"
+    "second": "{{count}} dtk",
+    "stop": "Berhenti"
   },
   "composer": {
     "deepComboHint": "Cari di web dan telusuri sumber lebih dalam",
@@ -287,7 +301,8 @@
       "generic": "Gagal mengirim pesan. Coba lagi."
     },
     "waitingCommit": "Menunggu server menyimpan pesan…",
-    "preparingSession": "Menyiapkan sesi…"
+    "preparingSession": "Menyiapkan sesi…",
+    "pasteTooLongWarning": "Teks tempelan melebihi 100.000 karakter; pengiriman bisa ditolak atau diubah menjadi file lampiran."
   },
   "donation": {
     "alreadyDonated": "Sudah donasi tapi kredit belum masuk? Klaim di sini",
@@ -312,7 +327,8 @@
     "title": "Donasi (belum aktif)",
     "txId": "ID transaksi Ko-fi (kofi_transaction_id)",
     "txIdDesc": "Lihat di email konfirmasi Ko-fi atau di halaman Riwayat donasi.",
-    "yourCode": "Kode donasi kamu"
+    "yourCode": "Kode donasi kamu",
+    "supportOnly": "Donasi bersifat opsional untuk mendukung RensChat; semua fitur tetap gratis."
   },
   "errors": {
     "mediaDisabled": "Pembuatan media sedang tidak tersedia.",
@@ -343,7 +359,10 @@
     "busy": "Server sedang sibuk memproses permintaan lain. Coba lagi sebentar lagi.",
     "entitlementRequired": "Fitur ini memerlukan akses tambahan.",
     "quotaTokens": "Kuota token harian habis. Coba lagi setelah pergantian hari UTC.",
-    "providerTimeout": "Penyedia AI belum merespons. Coba lagi beberapa saat lagi."
+    "providerTimeout": "Penyedia AI belum merespons. Coba lagi beberapa saat lagi.",
+    "safetyInputTooLong": "Input terlalu panjang untuk diperiksa keamanannya. Persingkat pesan atau lampiran, lalu coba lagi.",
+    "internal": "Terjadi kesalahan internal di server. Coba lagi beberapa saat lagi.",
+    "mediaToolNotExecuted": "Pembuatan media belum dijalankan. Coba kirim ulang permintaanmu."
   },
   "feedback": {
     "ariaUp": "Beri rating positif",
@@ -515,7 +534,8 @@
     "privacy": "Privasi",
     "rename": "Ganti nama",
     "terms": "Syarat & Ketentuan",
-    "unpin": "Lepas sematan"
+    "unpin": "Lepas sematan",
+    "openSidebar": "Buka sidebar"
   },
   "personality": {
     "auto": "Otomatis",
@@ -567,7 +587,15 @@
     "loadTextFail": "Gagal memuat teks",
     "noPreview": "Pratinjau tidak tersedia untuk tipe file ini.",
     "tabCode": "Kode",
-    "tabPreview": "Pratinjau"
+    "tabPreview": "Pratinjau",
+    "excelCacheMissing": "Cache tidak tersedia",
+    "fitWidth": "Sesuaikan lebar",
+    "loading": "Memuat pratinjau…",
+    "pageBadge": "Halaman {{page}} / {{total}}",
+    "slideBadge": "Slide {{page}} / {{total}}",
+    "waitingUpload": "Pratinjau tersedia setelah unggahan selesai. Coba lagi setelah file tersimpan.",
+    "zoomIn": "Perbesar",
+    "zoomOut": "Perkecil"
   },
   "sidebar": {
     "selectChats": "Pilih chat",
@@ -693,7 +721,11 @@
     "queued": "Menunggu…",
     "remove": "Hapus",
     "retry": "Ulangi",
-    "uploading": "Mengunggah"
+    "uploading": "Mengunggah",
+    "indexing": "Mengindeks…",
+    "indexReady": "Siap dicari",
+    "indexFailed": "Indeks gagal",
+    "indexDisabled": "Tanpa indeks"
   },
   "usage": {
     "dailyMedia": "Media harian",
@@ -788,13 +820,13 @@
     "title": "Workspace",
     "loading": "Memuat workspace…",
     "empty": "Belum ada file di workspace. Jalankan tool atau kirim permintaan yang mengubah kode.",
-    "runTest": "Test",
-    "runTypecheck": "Typecheck",
-    "stop": "Stop",
-    "discard": "Discard",
-    "present": "Present",
-    "saveToProject": "Save to Project",
-    "exportZip": "Export ZIP",
+    "runTest": "Tes",
+    "runTypecheck": "Cek tipe",
+    "stop": "Berhenti",
+    "discard": "Buang",
+    "present": "Tampilkan",
+    "saveToProject": "Simpan ke Proyek",
+    "exportZip": "Ekspor ZIP",
     "selectFile": "Pilih {{name}}",
     "selected": "{{count}} dipilih",
     "presented": "Ditampilkan: {{path}}",
@@ -828,11 +860,39 @@
       "cancelling": "Membatalkan",
       "cancelled": "Dibatalkan",
       "expired": "Kedaluwarsa",
-      "timeout": "Timeout",
+      "timeout": "Waktu habis",
       "dockerUnavailable": "Docker tidak tersedia",
       "quota": "Kuota penuh",
       "failed": "Gagal",
       "succeeded": "Berhasil"
+    },
+    "expand": "Buka workspace",
+    "resize": "Ubah lebar panel",
+    "refresh": "Muat ulang",
+    "collapse": "Ciutkan",
+    "discardConfirm": "Yakin hapus?",
+    "files": "File",
+    "emptyTitle": "Belum ada file",
+    "noOutput": "(tanpa output)",
+    "waitingOutput": "Menunggu output…",
+    "jobStale": "Hasil lama",
+    "closeConsole": "Tutup console",
+    "exportFailed": "Ekspor gagal: file terpilih belum bisa diterbitkan. Coba lagi."
+  },
+  "skyvern": {
+    "title": "Riset Skyvern",
+    "runningHint": "Workflow sedang berjalan; ini bisa memakan waktu beberapa menit.",
+    "periodLabel": "Periode",
+    "openReport": "Buka laporan",
+    "emptyPeriodHint": "Coba periode lain, misalnya bulan atau kuartal berbeda.",
+    "refresh": "Muat ulang status",
+    "retry": "Coba periode ini lagi",
+    "status": {
+      "queued": "Menunggu",
+      "running": "Berjalan",
+      "succeeded": "Berhasil",
+      "failed": "Gagal",
+      "cancelled": "Dibatalkan"
     }
   }
 }

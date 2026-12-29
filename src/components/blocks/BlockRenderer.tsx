@@ -29,9 +29,18 @@ export function BlockRenderer({
 
   switch (block.type) {
     case "text":
-      return <TextBlockView webSources={webSources} block={block} isStreaming={isStreaming} />;
+      return (
+        <TextBlockView
+          webSources={webSources}
+          block={block}
+          isStreaming={isStreaming}
+          isLast={isLast}
+        />
+      );
     case "code":
-      return <CodeBlockView block={block} isStreaming={isStreaming} />;
+      return (
+        <CodeBlockView block={block} isStreaming={isStreaming} isLast={isLast} />
+      );
     case "table":
       return <TableBlockView block={block} />;
     case "chart":

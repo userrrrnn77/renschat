@@ -314,9 +314,9 @@ export function Sidebar() {
                             checked={selected.includes(s.id)}
                             disabled={deleting}
                             onChange={() => toggleSelected(s.id)}
-                            className="size-4 shrink-0 cursor-pointer appearance-none rounded border border-zinc-400 bg-white
-             checked:border-blue-600 checked:bg-blue-600
-             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50
+                            className="size-4 shrink-0 cursor-pointer appearance-none rounded border border-line bg-surface
+             checked:border-accent checked:bg-accent
+             focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50
              disabled:cursor-not-allowed disabled:opacity-50
              relative
              before:content-[''] before:absolute before:inset-0 before:m-auto
