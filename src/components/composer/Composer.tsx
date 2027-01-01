@@ -160,6 +160,18 @@ export function Composer({
   const [isComposing, setIsComposing] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  // Status plumbing (preparing session / waiting commit) hanya tampil
+  // bila bertahan >3 detik: di bawah itu ia cuma label generik bertumpuk
+  // di atas indikator aktivitas pesan yang sudah jujur.
+  const [statusVisible, setStatusVisible] = useState(false);
+  useEffect(() => {
+    if (!status) {
+      setStatusVisible(false);
+      return;
+    }
+    const timer = setTimeout(() => setStatusVisible(true), 3000);
+    return () => clearTimeout(timer);
+  }, [status]);
   const [error, setError] = useState<string | null>(null);
   const [pasteWarning, setPasteWarning] = useState<string | null>(null);
 
@@ -1173,7 +1185,7 @@ export function Composer({
         </div>
       </div>
 
-      {status && (
+      {status && statusVisible && (
         <div className="text-center mt-2 text-[11px] text-muted">{status}</div>
       )}
       {error && (

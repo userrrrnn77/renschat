@@ -155,7 +155,16 @@
       "expand": "Buka detail",
       "collapse": "Tutup detail",
       "jobPending": "tertunda",
-      "jobPendingHint": "Job masih berjalan; lihat panel workspace untuk status"
+      "jobPendingHint": "Job masih berjalan; lihat panel workspace untuk status",
+      "readingFile": "Membaca {{name}}…",
+      "searchingWeb": "Mencari di web…",
+      "deepThinking": "Berpikir mendalam…",
+      "doneSummary": "Selesai",
+      "readFiles": "membaca {{count}} file",
+      "sourcesCount": "{{count}} sumber",
+      "answerChecked": "jawaban diperiksa",
+      "answerRevised": "jawaban disempurnakan setelah pemeriksaan",
+      "fallbackUsed": "memakai model cadangan"
     },
     "turnReceived": "Permintaan sudah tercatat. Muat ulang percakapan untuk melihat hasil yang sudah tersimpan.",
     "commandNotExecuted": "Perintah yang diminta belum dijalankan. Coba kirim ulang.",
@@ -899,4 +908,3 @@
     }
   }
 }
-

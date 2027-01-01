@@ -2,7 +2,7 @@
 //
 // v2: timeline vertikal + baris yang bisa dibuka untuk melihat perintah,
 // output, dan exit code (bila backend mengirim `activity.detail`).
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlertCircle,
@@ -259,14 +259,75 @@ function ActivityRow({ row }: { row: RowModel }) {
   );
 }
 
+export interface ActivityTurnContext {
+  /** Nama lampiran pesan user pemicu turn ini. */
+  attachmentNames?: string[];
+  searchOn?: boolean;
+  deepThinkOn?: boolean;
+  /** Jumlah sumber (file + web) pada jawaban final. */
+  sourceCount?: number;
+}
+
+
+type Translate = (key: string, opts?: Record<string, unknown>) => string;
+
+/** Bagian ringkasan selesai satu baris hasil (file, sumber, pemeriksaan,
+ *  fallback, durasi). Dipakai header ActivityGroup dan baris mandiri
+ *  untuk turn tanpa grup aktivitas yang terlihat. */
+export function buildDoneSummaryText(
+  t: Translate,
+  context: ActivityTurnContext | undefined,
+  waitPhases: ReadonlySet<string>,
+  totalMs: number | undefined,
+): string {
+  const parts: string[] = [t("chat.activity.doneSummary")];
+  const fileCount = context?.attachmentNames?.length ?? 0;
+  if (fileCount > 0) parts.push(t("chat.activity.readFiles", { count: fileCount }));
+  if (context?.sourceCount) {
+    parts.push(t("chat.activity.sourcesCount", { count: context.sourceCount }));
+  }
+  if (waitPhases.has("revising")) parts.push(t("chat.activity.answerRevised"));
+  else if (waitPhases.has("verifying")) parts.push(t("chat.activity.answerChecked"));
+  if (waitPhases.has("retrying")) parts.push(t("chat.activity.fallbackUsed"));
+  if (totalMs !== undefined) parts.push(formatWorkedForDuration(totalMs));
+  return parts.join(" · ");
+}
+
+/** Baris ringkasan selesai untuk turn tanpa grup aktivitas terlihat
+ *  (mis. review lampiran: grup thinking murni silent). Tanpa ini
+ *  ringkasan hasil hilang dan jawaban tampil langsung. */
+export function TurnDoneSummary({
+  context,
+  waitPhases,
+  totalMs,
+}: {
+  context?: ActivityTurnContext;
+  waitPhases: ReadonlySet<string>;
+  totalMs?: number;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-no-quote="true"
+      className="my-2 flex items-center gap-2 px-1 py-1 text-[13px] text-muted">
+      <Icon tone="ok" />
+      <span className="min-w-0 flex-1 whitespace-normal wrap-break-word sm:truncate">
+        {buildDoneSummaryText(t, context, waitPhases, totalMs)}
+      </span>
+    </div>
+  );
+}
+
 export function ActivityGroup({
   activities,
   trustedIdentity,
   hiddenActivityIds,
   groupKey,
+  context,
 }: {
   activities: TurnActivity[];
   trustedIdentity?: boolean;
+  context?: ActivityTurnContext;
   /** Activity ids suppressed from the summary (e.g. done file rows whose
    *  card is already visible). */
   hiddenActivityIds?: ReadonlySet<string>;
@@ -296,6 +357,14 @@ export function ActivityGroup({
         : activities,
     [activities, hiddenActivityIds],
   );
+
+  // Fase menunggu yang PERNAH terjadi selama turn ini, untuk ringkasan
+  // selesai yang jujur (jawaban diperiksa/direvisi, fallback). Activity
+  // terminal bisa kehilangan waitStatus, jadi akumulasi selama mount.
+  const seenWaitPhases = useRef<Set<string>>(new Set());
+  for (const entry of activities) {
+    if (entry.waitStatus) seenWaitPhases.current.add(entry.waitStatus);
+  }
 
   const summary = useMemo(() => {
     if (visible.length === 0) return null;
@@ -373,18 +442,26 @@ export function ActivityGroup({
 
   const headerText = (() => {
     if (headerState.isRunning) {
-      // "Menulis sum.ts" wins over the generic count summary when the
-      // server did not send a publicText.
-      return headerState.specific ?? headerState.resolved;
+      // Langkah spesifik ("Menulis sum.ts") menang. Bila tidak ada,
+      // label kontekstual dari data FE menggantikan "Running" generik:
+      // lampiran > Search > DeepThink.
+      if (headerState.specific) return headerState.specific;
+      const firstAttachment = context?.attachmentNames?.[0];
+      if (firstAttachment) {
+        return t("chat.activity.readingFile", { name: firstAttachment });
+      }
+      if (context?.searchOn) return t("chat.activity.searchingWeb");
+      if (context?.deepThinkOn) return t("chat.activity.deepThinking");
+      return headerState.resolved;
     }
-    if (headerState.total !== undefined) {
-      return t("chat.activity.workedFor", {
-        duration: formatWorkedForDuration(headerState.total),
-        defaultValue: isEn
-          ? `Worked for ${formatWorkedForDuration(headerState.total)}`
-          : `Dikerjakan selama ${formatWorkedForDuration(headerState.total)}`,
-      });
-    }
+    // Ringkasan selesai satu baris hasil, bukan hanya durasi.
+    const text = buildDoneSummaryText(
+      t,
+      context,
+      seenWaitPhases.current,
+      headerState.total,
+    );
+    if (text.includes(" · ")) return text;
     return headerState.specific ?? summary.summaryLabel;
   })();
 

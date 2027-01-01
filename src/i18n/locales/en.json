@@ -155,7 +155,16 @@
       "expand": "Show details",
       "collapse": "Hide details",
       "jobPending": "pending",
-      "jobPendingHint": "Job still running; see workspace panel for status"
+      "jobPendingHint": "Job still running; see workspace panel for status",
+      "readingFile": "Reading {{name}}…",
+      "searchingWeb": "Searching the web…",
+      "deepThinking": "Thinking deeply…",
+      "doneSummary": "Done",
+      "readFiles": "read {{count}} file(s)",
+      "sourcesCount": "{{count}} source(s)",
+      "answerChecked": "answer checked",
+      "answerRevised": "answer refined after checking",
+      "fallbackUsed": "used a backup model"
     },
     "turnReceived": "Your request was recorded. Reload the conversation to see any saved result.",
     "commandNotExecuted": "The requested command did not run. Try sending it again.",
@@ -899,4 +908,3 @@
     }
   }
 }
-

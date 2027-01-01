@@ -29,12 +29,13 @@ import { activeWaitPhase, waitPhaseKey } from "../../lib/streamPhase";
 import { RatingWidget } from "./RatingWidget";
 import { SkyvernJobCard } from "./SkyvernJobCard";
 import { useSkyvernStore } from "../../store/skyvernStore";
-import { ActivityGroup } from "./ActivityGroup";
+import { ActivityGroup, TurnDoneSummary } from "./ActivityGroup";
 import { buildTurnRenderItems } from "../../lib/turnActivity";
 import {
   extractFileCards,
   findUnifiedFileActivity,
   groupRenderItems,
+  isSilentThinkingGroup,
 } from "../../lib/turnActivityView";
 import { resolveLimitReasonDisplay } from "../../lib/limitReasonLabel";
 
@@ -69,6 +70,12 @@ export function AssistantMessage({
   const { t, i18n } = useTranslation();
 
   const [copied, setCopied] = useState(false);
+  // Fase pemeriksaan yang pernah terjadi turn ini, untuk ringkasan
+  // selesai mandiri; activity terminal bisa kehilangan waitStatus.
+  const seenWaitPhases = useRef<Set<string>>(new Set());
+  for (const entry of message.activity ?? []) {
+    if (entry.waitStatus) seenWaitPhases.current.add(entry.waitStatus);
+  }
 
   const isStreaming = message.status === "streaming";
   const setDonateOpen = useMediaStore((s) => s.setDonateOpen);
@@ -213,6 +220,28 @@ export function AssistantMessage({
     !isStreaming &&
     (message.status === "error" || message.blocks.length > 0);
 
+  const attachmentNames = (() => {
+    const msgs = session?.messages ?? [];
+    const idx = msgs.findIndex((m) => m.id === message.id);
+    for (let i = idx - 1; i >= 0; i -= 1) {
+      if (msgs[i]?.role === "user") {
+        return (msgs[i]?.attachments ?? []).map((a) => a.name);
+      }
+    }
+    return [];
+  })();
+  const sourceCount =
+    (message.sources?.length ?? 0) + (message.webSources?.length ?? 0);
+  const totalDurationMs = (message.activity ?? []).reduce<number | undefined>(
+    (max, a) =>
+      a.totalDurationMs === undefined
+        ? max
+        : max === undefined
+          ? a.totalDurationMs
+          : Math.max(max, a.totalDurationMs),
+    undefined,
+  );
+
   return (
     <div className="flex flex-col gap-4 py-4 group">
       {isLast &&
@@ -304,7 +333,34 @@ export function AssistantMessage({
             .reverse()
             .find((item) => item.kind === "block" && item.block.type === "plan")
             ?.key;
-          return viewItems.map((item) => {
+          // Turn selesai tanpa grup aktivitas yang terlihat (grup
+          // thinking murni silent, atau tidak ada activity sama
+          // sekali) tetap menampilkan ringkasan hasil bila ada
+          // konteks lampiran/sumber/fase pemeriksaan. Bila grup
+          // terlihat, header-nya yang membawa ringkasan (tanpa dobel).
+          const hasVisibleGroup = viewItems.some(
+            (item) =>
+              item.kind === "activity-group" &&
+              !isSilentThinkingGroup(item.activities) &&
+              item.activities.some((a) => !unified.has(a.id)),
+          );
+          const showStandaloneSummary =
+            !isStreaming &&
+            message.status === "done" &&
+            !hasVisibleGroup &&
+            (attachmentNames.length > 0 ||
+              sourceCount > 0 ||
+              seenWaitPhases.current.size > 0);
+          return (
+            <>
+              {showStandaloneSummary && (
+                <TurnDoneSummary
+                  context={{ attachmentNames, sourceCount }}
+                  waitPhases={seenWaitPhases.current}
+                  totalMs={totalDurationMs}
+                />
+              )}
+              {viewItems.map((item) => {
             if (item.kind === "activity-group") {
               return (
                 // Phase 3 — ActivityGroup adalah komponen yang dikembangkan
@@ -319,6 +375,14 @@ export function AssistantMessage({
                     activities={item.activities}
                     trustedIdentity={message.activitySource !== "legacy"}
                     hiddenActivityIds={unified}
+                    context={{
+                      attachmentNames,
+                      // Toggle global hanya jujur untuk turn yang sedang
+                      // berjalan; turn lama tidak mengklaim keadaan kini.
+                      searchOn: isStreaming && globalResearchMode === "search",
+                      deepThinkOn: isStreaming && globalDeepThink,
+                      sourceCount,
+                    }}
                   />
                 </ActivityGroupErrorBoundary>
               );
@@ -361,7 +425,9 @@ export function AssistantMessage({
                 />
               </div>
             );
-          });
+              })}
+            </>
+          );
         })()}
       </div>
 
