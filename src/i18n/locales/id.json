@@ -756,7 +756,10 @@
     "memoryDesc": "Catatan yang tersimpan di akunmu dan bisa diubah kapan saja.",
     "usageDesc": "Lihat statistik penggunaan token dan media kamu.",
     "privacyData": "Data & Privasi",
-    "privacyDataDesc": "Kelola ekspor data dan penghapusan akun."
+    "privacyDataDesc": "Kelola ekspor data dan penghapusan akun.",
+    "logoutAll": "Keluar dari semua perangkat",
+    "logoutAllDesc": "Cabut semua sesi aktif di semua perangkat, termasuk perangkat ini. Kamu harus masuk lagi di mana pun.",
+    "logoutAllConfirm": "Ya, keluar dari semua perangkat"
   },
   "exportJob": {
     "title": "Ekspor Data",

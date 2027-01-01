@@ -756,7 +756,10 @@
     "memoryDesc": "Notes saved to your account that you can edit anytime.",
     "usageDesc": "View your token and media usage statistics.",
     "privacyData": "Data & Privacy",
-    "privacyDataDesc": "Manage data export and account deletion."
+    "privacyDataDesc": "Manage data export and account deletion.",
+    "logoutAll": "Log out of all devices",
+    "logoutAllDesc": "Revoke every active session on all devices, including this one. You will need to sign in again everywhere.",
+    "logoutAllConfirm": "Yes, log out everywhere"
   },
   "exportJob": {
     "title": "Data Export",

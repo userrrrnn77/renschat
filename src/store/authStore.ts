@@ -12,6 +12,7 @@ interface AuthState {
   login: (body: LoginBody) => Promise<void>;
   register: (body: RegisterBody) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
   clear: () => void;
 }
 
@@ -49,6 +50,15 @@ export const useAuthStore = create<AuthState>((set) => ({
   logout: async () => {
     try {
       await api.auth.logout();
+    } catch {
+      // ignore
+    }
+    resetClientStores();
+    set({ user: null, status: "anon" });
+  },
+  logoutAll: async () => {
+    try {
+      await api.auth.logoutAll();
     } catch {
       // ignore
     }

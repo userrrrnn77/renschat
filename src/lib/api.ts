@@ -43,6 +43,7 @@ const AUTH_NO_REFRESH_PATHS = new Set<string>([
   "/auth/login",
   "/auth/register",
   "/auth/logout",
+  "/auth/logout-all",
   "/auth/refresh",
 ]);
 
@@ -474,6 +475,7 @@ export const api = {
         body: JSON.stringify(body),
       }),
     logout: () => fetchApi<void>("/auth/logout", { method: "POST" }),
+    logoutAll: () => fetchApi<void>("/auth/logout-all", { method: "POST" }),
   },
   sessions: {
     list: (query = "") => fetchApi<SessionsListResponse>(`/sessions${query}`),
